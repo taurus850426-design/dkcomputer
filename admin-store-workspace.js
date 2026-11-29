@@ -110,7 +110,7 @@ function bind(w){
   if(p.kind==='serial')card.append(text('div','S/N：'+p.serial_no+'｜'+({in_stock:'在庫',reserved:'已預留',sold:'已售出',returned:'已退貨',assembled:'已組裝',void:'停用'}[p.serial_status]||'待核對')));
   result().append(card);
   if(mode==='checkout'&&!asProduct){const added=addScan(cart,p);if(added.error){status(added.error,true);return;}cart=added.cart;resetConfirmation();renderCart();status('已加入 '+p.name+'；尚未扣庫存。');}
-  else{status('查詢完成，未異動庫存。');if(isAdmin()&&p.sku)card.append(button('列印商品 SKU 條碼',()=>w.DKScanner?.printLabels([p.sku])));}
+  else{status('查詢完成，未異動庫存。');if(isAdmin()&&p.kind==='serial')card.append(button('列印個別序號條碼',()=>w.DKScanner?.printLabels([p.serial_no])));else if(isAdmin()&&p.sku)card.append(button('列印商品 SKU 條碼',()=>w.DKScanner?.printLabels([p.sku])));}
   renderSearch();
  }
  async function orderByCode(code){

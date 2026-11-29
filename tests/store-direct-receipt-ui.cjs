@@ -45,3 +45,30 @@ test('direct receipt panel fits desktop and mobile and preserves scan focus',asy
  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+test('serial-only and generated modes select stock without EAN, confirm before write and print only saved codes',async()=>{
+ const dom=new JSDOM(html,{url:'https://fixture.invalid',runScripts:'outside-only'}),w=dom.window,d=w.document,el=id=>d.getElementById(id),calls=[],printed=[];
+ const item={id:'GPU',name:'中古 RTX 3070',sku:'GPU',qty_on_hand:19,condition:'USED'};
+ w.confirm=()=>true;w.DK={isAdminAuthed:()=>true,canPermission:()=>true,getCurrentAdminUser:()=>({userId:'admin'}),getItems:()=>[item],fetchV2DataFromSupabase:async()=>true};w.stage7IsAdminRole=()=>true;w.DKScanner={printLabels:codes=>printed.push([...codes])};
+ w.stage7Rpc=async(name,args)=>{calls.push({name,args});return name==='backoffice_store_register_stock_codes'?{ok:true,data:{item_id:'GPU',name:item.name,qty_on_hand:19,added:args.p_serials.length}}:{ok:true,data:{ledger_id:'L',name:'Used GPU',qty:1,qty_on_hand:1}};};
+ const dialog=el('storeWorkspace');dialog.showModal=()=>dialog.setAttribute('open','');dialog.close=()=>dialog.removeAttribute('open');
+ for(const f of ['admin-store-receipt.js','admin-store-workspace.js'])w.eval(read(f));
+ const change=(id,val)=>{el(id).value=val;el(id).dispatchEvent(new w.Event('change'));};
+ const select=()=>{el('receiptSearch').value='3070';el('receiptSearch').dispatchEvent(new w.Event('input'));el('receiptChoices').querySelector('button').click();};
+ const confirm=()=>{el('receiptConfirmed').checked=true;el('receiptConfirmed').dispatchEvent(new w.Event('change'));el('receiptSubmit').click();};
+ try{
+  el('storeOpen').click();el('storeModes').querySelector('[data-mode=receive]').click();el('storeReceiptBackfill').click();
+  change('receiptIdentity','serial');assert.equal(el('receiptBarcodeFields').hidden,true);select();
+  assert.equal(d.activeElement.id,'receiptSerial');assert.equal(el('receiptSubmit').disabled,true);
+  el('receiptSerial').value='ORIGINAL-SN';el('receiptAddSerial').click();assert.equal(calls.length,0);confirm();await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].args)),{p_item_id:'GPU',p_barcode:null,p_serials:['ORIGINAL-SN']});
+  change('receiptIdentity','generated');select();el('receiptGenerate').click();el('receiptGenerate').click();
+  assert.equal(el('receiptPrintSaved').hidden,true);assert.equal(calls.length,1);confirm();await tick();
+  assert.equal(calls[1].args.p_barcode,null);assert.equal(calls[1].args.p_serials.length,2);
+  assert.match(calls[1].args.p_serials[0],/^DK-[A-F0-9]{20}$/);
+  assert.notEqual(calls[1].args.p_serials[0],calls[1].args.p_serials[1]);
+  el('receiptPrintSaved').click();assert.deepEqual(printed[0],Array.from(calls[1].args.p_serials));
+  el('storeReceiptDirect').click();change('receiptIdentity','serial');el('receiptName').value='Used GPU';el('receiptCategory').value='顯示卡';el('receiptUseNew').click();
+  el('receiptSerial').value='NEW-USED-SN';el('receiptAddSerial').click();el('receiptCost').value='3000';el('receiptCost').dispatchEvent(new w.Event('input'));confirm();await tick();
+  assert.equal(calls[2].name,'backoffice_store_direct_receipt');assert.equal(calls[2].args.p_payload.identity_mode,'serial_only');assert.equal(calls[2].args.p_payload.new_item.condition,'USED');
+ }finally{dom.window.close();}
+});
