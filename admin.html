@@ -89,11 +89,17 @@
                 <label for="receiptBarcode"><strong>1. 掃商品共用條碼（EAN／UPC／P/N）</strong></label>
                 <div class="store-scan-row"><input id="receiptBarcode" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="例如盒背 EAN" /><button id="receiptFind" type="button" class="btn btn-primary">辨識商品</button><button id="receiptRescan" type="button" class="btn btn-ghost" hidden>重掃商品</button></div>
                 <div id="receiptProduct" aria-live="polite"></div>
-                <div id="receiptUnknown" hidden><div id="receiptLookup"></div>
-                  <label for="receiptSearch">搜尋既有庫存（包括已售完品項）</label><input id="receiptSearch" type="search" autocomplete="off" placeholder="商品名稱／SKU" /><div id="receiptChoices"></div>
+                <div id="receiptLookup" hidden></div><div id="receiptUnknown" hidden>
+                  <label for="receiptSearch">搜尋既有庫存（包括已售完品項）</label><input id="receiptSearch" type="search" autocomplete="off" placeholder="品牌、型號、容量或 SKU" /><p id="receiptChoiceHint" class="form-hint" aria-live="polite"></p><div id="receiptChoices"></div>
                   <details id="receiptNew"><summary>找不到既有品項？建立全新品項</summary><div class="store-fields"><label>商品名稱<input id="receiptName" maxlength="160" /></label><label>品牌<input id="receiptBrand" maxlength="80" /></label><label>原廠型號／料號<input id="receiptModel" maxlength="100" /></label><label>完整規格<input id="receiptSpec" maxlength="300" /></label><label>分類<select id="receiptCategory"></select></label><label>建議售價（選填）<input id="receiptPrice" type="number" min="1" step="1" placeholder="未填不可快速結帳" /></label></div><button id="receiptUseNew" type="button" class="btn btn-ghost">使用此新商品資料</button></details>
                 </div>
                 <div id="receiptDetails" hidden>
+                  <div id="receiptRename" class="store-result-card" hidden>
+                    <strong>更新既有商品名稱</strong>
+                    <div id="receiptOldName"></div>
+                    <label>辨識後的新名稱<input id="receiptRenameName" maxlength="160" /></label>
+                    <label class="store-confirm"><input id="receiptRenameEnabled" type="checkbox" /> 一併更新原庫存名稱（數量、成本、售價及出資方不變）</label>
+                  </div>
                   <label for="receiptSerial"><strong id="receiptSerialLabel">2. 逐件掃描側邊 S/N（個別序號）</strong></label>
                   <div class="store-scan-row"><input id="receiptSerial" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="每盒掃一次，按 Enter 加入" /><button id="receiptAddSerial" type="button" class="btn btn-primary">加入序號</button></div>
                   <div id="receiptSerials" class="store-receipt-serials"></div>
@@ -3937,7 +3943,7 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-barcode-lookup.js?v=1"></script><script src="./admin-store-receipt.js?v=2"></script><script src="./admin-store-workspace.js?v=4"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-barcode-lookup.js?v=1"></script><script src="./admin-store-receipt.js?v=3"></script><script src="./admin-store-workspace.js?v=4"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script>
