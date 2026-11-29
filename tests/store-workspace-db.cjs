@@ -1,0 +1,55 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const open=require('./helpers/current-db.cjs');
+test('store checkout: exact serial, alias, atomic ordinary order, idempotency, stock, permissions and rollback', {timeout:60000},async()=>{
+ const db=await open();
+ const uid='33333333-3333-4333-8333-333333333333',staff='44444444-4444-4444-8444-444444444444';
+ const migration=fs.readFileSync('supabase/migrations/20261129110000_store_scanner_workspace.sql','utf8');
+ try{
+  await db.exec(fs.readFileSync('supabase/migrations/20261107001254_assembled_system_inventory.sql','utf8'));await db.exec(migration);await db.exec(migration);
+  await db.exec(`insert into auth.users(id) values('${uid}'),('${staff}');insert into profiles(id,username,role,enabled) values('${uid}','pos-admin','admin',true),('${staff}','pos-staff','staff',true);
+  insert into inventory_inbound_settings(id,tracking_start_date) values('default','2026-01-01') on conflict do nothing;
+  insert into inventory_items(id,sku,name,category,qty_on_hand,price_list,is_archived,status) values('PS1','SKU-GPU','Example GPU','顯示卡',2,10000,false,'READY'),('PS2','SKU-SSD','Example SSD','硬碟',3,2000,false,'READY');
+  insert into inventory_costs(item_id,cost_unit) values('PS1',8000),('PS2',1600);
+  insert into inventory_serials(serial_no,item_id,status) values('SN-A','PS1','in_stock'),('SN-B','PS1','in_stock');`);
+  const role=async id=>db.exec("reset role;set role authenticated;set request.jwt.claim.sub='"+id+"';set request.jwt.claim.role='authenticated';");
+  const rpc=async(name,args)=>(await db.query('select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') r',args)).rows[0].r;
+  const scan=code=>rpc('backoffice_store_scan',[code]);
+  const bind=(code,item)=>rpc('backoffice_store_bind_barcode',[code,item]);
+  const checkout=(id,payload)=>rpc('backoffice_store_checkout',[id,JSON.stringify(payload)]);
+  const key='11111111-1111-4111-8111-111111111111', key2='22222222-2222-4222-8222-222222222222';
+  const payload={items:[{item_id:'PS1',qty:1,unit_price:10000,serials:['SN-B']},{item_id:'PS2',qty:2,unit_price:2000,serials:[]}],sales_type:'零組件',payment_method:'cash',discount:100,received_amount:13900,confirmed:true};
+  await role(uid);
+  assert.equal((await scan('sn-b')).serial_available,true);assert.equal((await scan('sku-gpu')).requires_serial,true);
+  assert.equal((await scan('MISSING')).kind,'unknown');
+  assert.equal((await bind('EAN-SSD','PS2')).item_id,'PS2');assert.equal((await scan('ean-ssd')).item_id,'PS2');
+  await assert.rejects(()=>bind('EAN-SSD','PS1'),/不可覆蓋/);await assert.rejects(()=>bind('SN-A','PS2'),/產品序號/);
+  await assert.rejects(()=>checkout(key,{...payload,confirmed:false}),/確認/);
+  await assert.rejects(()=>checkout(key,{...payload,received_amount:1}),/收款/);
+  await assert.rejects(()=>checkout(key,{...payload,items:[{...payload.items[0],serials:[]},payload.items[1]]}),/逐件掃描/);
+  await assert.rejects(()=>checkout(key,{...payload,items:[{...payload.items[0],serials:['SN-A','SN-A'],qty:2},payload.items[1]]}),/序號重複/);
+  await assert.rejects(()=>checkout(key,{...payload,items:[{...payload.items[0],unit_price:999},payload.items[1]]}),/售價/);
+  await db.exec("reset role;create function public.test_pos_fail() returns trigger language plpgsql as $$begin raise exception 'synthetic late failure';end$$;create trigger test_pos_fail before insert on store_checkout_requests for each row execute function public.test_pos_fail()");
+  await role(uid);await assert.rejects(()=>checkout(key,payload),/late failure/);assert.equal(Number((await scan('SKU-SSD')).qty),3);assert.equal((await scan('SN-B')).serial_available,true);
+  await db.exec('reset role;drop trigger test_pos_fail on store_checkout_requests;drop function public.test_pos_fail()');await role(uid);
+  const created=await checkout(key,payload);assert.ok(created.id);assert.equal(Number(created.total),13900);
+  const retry=await checkout(key,payload);assert.equal(retry.id,created.id);assert.equal(retry.idempotent,true);
+  await assert.rejects(()=>checkout(key,{...payload,discount:0}),/已使用/);
+  assert.equal((await scan('SN-B')).serial_available,false);assert.equal((await scan('SN-A')).serial_available,true);
+  assert.equal(Number((await scan('SKU-SSD')).qty),1);
+  await assert.rejects(()=>checkout(key2,payload),/序號|庫存/);
+  await db.exec('reset role');
+  const o=(await db.query("select status,total_sale,discount,extra from orders where id=$1",[created.id])).rows[0];
+  assert.equal(o.status,'completed');assert.equal(Number(o.total_sale),14000);assert.equal(o.extra.payment_status,'paid');assert.equal(o.extra.delivery_status,'delivered');
+  assert.equal(Number((await db.query("select cogs_total from order_costs where order_id=$1",[created.id])).rows[0].cogs_total),11200);
+  assert.equal(Number((await db.query("select count(*) n from inventory_ledger where ref_id=$1",[created.id])).rows[0].n),2);
+  assert.equal((await db.query("select status,order_id,assembled_at from inventory_serials where serial_no='SN-B'")).rows[0].order_id,created.id);
+  assert.equal((await db.query("select assembled_at from inventory_serials where serial_no='SN-B'")).rows[0].assembled_at,null);
+  await role(staff);await assert.rejects(()=>bind('ANOTHER','PS2'),/僅管理員/);await assert.rejects(()=>checkout(key,payload),/已使用/);
+  await assert.rejects(()=>db.query('select * from store_checkout_requests'),/permission denied/);
+  const second={...payload,items:[{item_id:'PS2',qty:1,unit_price:2000,serials:[]}],discount:0,received_amount:2000};
+  // Staff may use existing order permissions; stock and cost still written by core.
+  const staffOrder=await checkout(key2,second);assert.ok(staffOrder.id);
+  await db.exec("reset role;set role anon;set request.jwt.claim.sub=''");
+  await assert.rejects(()=>scan('SKU-GPU'),/permission denied/);
+ }finally{await db.close();}
+});

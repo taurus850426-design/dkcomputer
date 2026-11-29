@@ -7968,6 +7968,32 @@
         },
       });
     }
+    // Store workspace reuses the original editor and scan checks; never opens over a dirty draft.
+    window.DKStoreBridge = {
+      async openOrder(id, mode) {
+        if (!canPerm("orders") || orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1") return false;
+        if (!DK.getOrders().some(o => String(o.id) === String(id))) return false;
+        document.querySelector('[data-v2="orders"]')?.click();
+        if (tabInv?.hidden || document.getElementById("v2-orders")?.hidden) return false;
+        openV2OrderEditor(id);
+        for (const key of ["orderEditorDelivery","orderEditorScan"]) { const details=document.getElementById(key); if(details) details.open=true; }
+        if (mode === "delivery") {
+          const payment=document.getElementById("orderEditorPayment"); if(payment)payment.open=true;
+          const code=document.getElementById("dkScanCode"); if(code)code.value=document.getElementById("orderNo")?.value||"";
+        }
+        document.getElementById("dkScanPanel")?.scrollIntoView?.({block:"start"});
+        return true;
+      },
+      openPurchase(id) {
+        if (!canPerm("purchase") || orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1") return false;
+        const existingPurchase=document.getElementById("poEditorView");
+        if (existingPurchase && !existingPurchase.hidden && id) return false;
+        document.querySelector('[data-tab="purchase"]')?.click();
+        if (tabPurchase?.hidden) return false;
+        if (id) window.__dkPurchaseOrdersOpen?.(id);
+        return true;
+      }
+    };
     window.DKShopOrderEditor = {
       open(row) {
         if (!row || !window.stage7IsAdminRole?.()) return false;
