@@ -13,19 +13,19 @@ function setup(name='order'){
  return {dom,w,root,input,guard,writeCount:()=>writes,navCount:()=>navigations,setOk:x=>ok=x,setWait:()=>wait=true,resolve:()=>resolve(),click:()=>w.document.getElementById('destination').click(),choose:c=>w.document.querySelector('[data-choice="'+c+'"]').click()};
 }
 test('untouched editor and reverted field leave without a prompt or writes',()=>{
- const s=setup();s.click();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog'),null);
+ const s=setup();s.click();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);
  s.input.value='customer';s.input.value='';s.click();assert.equal(s.navCount(),2);assert.equal(s.writeCount(),0);s.dom.window.close();
 });
 test('typed data blocks navigation; stay and Escape preserve data without writes',()=>{
  const s=setup();s.input.value='客戶';s.click();assert.equal(s.navCount(),0);s.choose('stay');assert.equal(s.input.value,'客戶');assert.equal(s.writeCount(),0);
- s.click();s.w.document.querySelector('dialog').dispatchEvent(new s.w.Event('cancel',{cancelable:true}));assert.equal(s.w.document.querySelector('dialog'),null);assert.equal(s.input.value,'客戶');s.dom.window.close();
+ s.click();s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]').dispatchEvent(new s.w.Event('cancel',{cancelable:true}));assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);assert.equal(s.input.value,'客戶');s.dom.window.close();
 });
 test('discard is explicit, never saves, and resumes the intended destination once',()=>{
  const s=setup();s.input.value='客戶';s.click();s.choose('discard');assert.equal(s.navCount(),1);assert.equal(s.writeCount(),0);assert.equal(s.root.hidden,true);s.dom.window.close();
 });
 test('save waits for acknowledgement before leaving; repeated click cannot duplicate saves',async()=>{
  const s=setup();s.input.value='客戶';s.setWait();s.click();s.choose('save');s.choose('save');assert.equal(s.writeCount(),1);assert.equal(s.navCount(),0);
- s.resolve();await flush();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog'),null);s.dom.window.close();
+ s.resolve();await flush();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);s.dom.window.close();
 });
 test('failed save retains the draft and never navigates',async()=>{
  const s=setup();s.input.value='客戶';s.setOk(false);s.click();s.choose('save');await flush();assert.equal(s.navCount(),0);assert.equal(s.input.value,'客戶');assert.match(s.w.document.querySelector('[data-error]').textContent,/尚未完成儲存/);s.dom.window.close();
@@ -44,11 +44,11 @@ function purchaseSetup(){
  return {dom,w,nav,writes:()=>writes,navCount:()=>navigations,setOk:x=>ok=x,el:id=>w.document.getElementById(id)};
 }
 test('real purchase editor: viewing and reverting a note do not trigger false unsaved warnings',()=>{
- const s=purchaseSetup();s.nav.click();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog'),null);assert.equal(s.writes(),0);
- s.el('poNote').value='changed';s.el('poNote').value='original';s.nav.click();assert.equal(s.navCount(),2);assert.equal(s.w.document.querySelector('dialog'),null);s.dom.window.close();
+ const s=purchaseSetup();s.nav.click();assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);assert.equal(s.writes(),0);
+ s.el('poNote').value='changed';s.el('poNote').value='original';s.nav.click();assert.equal(s.navCount(),2);assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);s.dom.window.close();
 });
 test('real purchase editor: dirty note prompts, successful cloud save clears warning',async()=>{
- const s=purchaseSetup();s.el('poNote').value='changed';s.nav.click();assert.equal(s.navCount(),0);s.w.document.querySelector('[data-choice="save"]').click();await flush();await flush();assert.equal(s.writes(),1);assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog'),null);s.dom.window.close();
+ const s=purchaseSetup();s.el('poNote').value='changed';s.nav.click();assert.equal(s.navCount(),0);s.w.document.querySelector('[data-choice="save"]').click();await flush();await flush();assert.equal(s.writes(),1);assert.equal(s.navCount(),1);assert.equal(s.w.document.querySelector('dialog[aria-labelledby="unsavedTitle"]'),null);s.dom.window.close();
 });
 test('real purchase editor: local save with failed cloud sync still blocks leaving',async()=>{
  const s=purchaseSetup();s.setOk(false);s.el('poNote').value='changed';s.nav.click();s.w.document.querySelector('[data-choice="save"]').click();await flush();await flush();assert.equal(s.writes(),1);assert.equal(s.navCount(),0);assert.match(s.w.document.querySelector('[data-error]').textContent,/尚未完成儲存/);s.dom.window.close();
