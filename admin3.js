@@ -8015,6 +8015,7 @@
       const rev = sale + ship - disc;
       const margin = rev > 0 ? ((profit / rev) * 100).toFixed(1) + "%" : "-";
       const el = document.getElementById("orderGrossProfitDisplay");
+      if (window.DKCategoryCost?.render?.(orderLineItems, cogs, rev, document.getElementById("orderStatus")?.value)) return;
       if (el) {
         const pClass = profitNumberClass(profit);
         const hasPendingProcurementCost = orderLineItems.some((line) =>
@@ -8047,7 +8048,7 @@
       }
     }
     ["orderTotalSale", "orderShipping", "orderDiscount", "orderCogs"].forEach((id) => document.getElementById(id)?.addEventListener("input", updateV2OrderGrossDisplay));
-    document.getElementById("orderStatus")?.addEventListener("change", applyOrderWorkflowSelectClasses);
+    document.getElementById("orderStatus")?.addEventListener("change", () => { applyOrderWorkflowSelectClasses(); updateV2OrderGrossDisplay(); });
     document.getElementById("orderPayment")?.addEventListener("change", applyOrderWorkflowSelectClasses);
     document.getElementById("orderPaymentStatus")?.addEventListener("change", (e) => {
       applyOrderWorkflowSelectClasses();
