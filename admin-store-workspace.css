@@ -33,3 +33,5 @@
 .store-receipt-serials {max-height:190px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px;}
 .store-receipt-serials span {display:inline-flex;gap:6px;align-items:center;border:1px solid #cbd5e1;border-radius:5px;padding:5px 8px;overflow-wrap:anywhere;}
 #receiptConfirmed {width:auto}
+#receiptLookup .store-result-card,#storeLookupResults .store-result-card {display:grid;gap:5px;align-items:start}
+#receiptLookup button,#storeLookupResults button {justify-self:start}

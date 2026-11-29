@@ -34,3 +34,6 @@ verify_jwt = false
 # Public research is rate/budget limited in SQL. Refresh requires a server secret; usage also permits a verified admin JWT.
 [functions.builder-research]
 verify_jwt = false
+
+[functions.store-barcode-lookup]
+verify_jwt = true

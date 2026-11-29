@@ -28,12 +28,19 @@ function bind(w){
  const user=()=>w.DK?.getCurrentAdminUser?.()?.userId||'';
  const pendingKey=()=> 'dk_store_pending_v1:'+user();
  const modes={checkout:['快速結帳','掃商品條碼或 S/N；每次辨識只加入清單，確認收款後才正式結帳。'],receive:['到貨入庫','直接掃描商品及序號，或使用原本的叫貨單到貨。'],assembly:['電腦組裝','掃描既有訂單編號，直接進入原本的組裝及檢測核對。'],delivery:['訂單交付','掃描原訂單編號，核對尾款及交付，不建立第二張訂單。'],product:['商品查詢','掃商品條碼、SKU 或 S/N，查詢售價及可用庫存。'],aftersale:['售後查詢','掃 S/N 或原始訂單編號，查詢原交易及檢測紀錄。']};
+ let lookupGeneration=0;
  let mode='checkout',cart=[],queue=Promise.resolve(),queued=0,working=false,unknownCode='',pending=null,generation=0,owner='';
  const status=(msg,error=false)=>{el('storeMessage').textContent=msg;el('storeMessage').dataset.error=String(error);};
  const focus=()=>{if(dialog.open&&!pending&&!working){if(mode==='receive'&&w.DKDirectReceipt?.isDirect())w.DKDirectReceipt.focus();else el('storeCode').focus();}};
  const text=(tag,value,cls)=>{const node=d.createElement(tag);node.textContent=value;if(cls)node.className=cls;return node;};
  const button=(label,fn)=>{const b=text('button',label,'btn btn-ghost btn-sm');b.type='button';b.addEventListener('click',fn);return b;};
  const result=()=>el('storeResult');
+ function clearLookup(){lookupGeneration++;el('storeLookupResults').replaceChildren();el('storeLookupResults').hidden=true;}
+ async function suggest(code,part=false){
+  if(!isAdmin()||!w.DKBarcodeLookup)return;const t=++lookupGeneration,host=el('storeLookupResults');host.hidden=false;host.textContent='正在查詢商品資料…';
+  const r=await w.DKBarcodeLookup.lookup(code,{part});if(t!==lookupGeneration||unknownCode!==code||!dialog.open||!isAdmin())return;
+  w.DKBarcodeLookup.render(host,r,row=>{if(t!==lookupGeneration||unknownCode!==code)return;el('storeSearch').value=row.model||row.name;renderSearch();status('已帶入候選搜尋字，請核對並選擇既有品項。');},()=>suggest(code,true));
+ }
  function lockControls(){
   const locked=!!pending||working;
   for(const id of ['storeCode','storeScan','storeSalesType','storePayment','storeCustomer','storeDiscount','storePaymentReference','storeReceived','storeConfirmed','storeClear','storeSearch','storeFillReceived'])el(id).disabled=locked;
@@ -61,7 +68,7 @@ function bind(w){
   if(pending||working||queued||!modes[next]||(next==='receive'&&!isAdmin()))return;
   if(mode==='receive'&&next==='receive'&&w.DKDirectReceipt)return;
   if(mode==='receive'&&next!=='receive'&&w.DKDirectReceipt?.beforeLeave()===false)return;
-  mode=next;generation++;unknownCode='';result().replaceChildren();el('storeSearchResults').replaceChildren();el('storeSearch').value='';el('storeCode').value='';
+  mode=next;generation++;clearLookup();unknownCode='';result().replaceChildren();el('storeSearchResults').replaceChildren();el('storeSearch').value='';el('storeCode').value='';
   el('storeModes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   el('storeModeTitle').textContent=modes[mode][0];el('storeModeHint').textContent=modes[mode][1];
   el('storeCart').hidden=mode!=='checkout';el('storeSearchPanel').hidden=!['checkout','product'].includes(mode);el('storePurchaseList').hidden=mode!=='receive';
@@ -72,7 +79,7 @@ function bind(w){
   if(working||queued)return;
   if(mode==='receive'&&w.DKDirectReceipt?.beforeLeave()===false)return;
   if(!force&&!pending&&cart.length&&!w.confirm('本次商品尚未結帳，確定清空並返回完整後台？'))return;
-  if(!pending){cart=[];resetConfirmation();}generation++;dialog.close();result().replaceChildren();el('storeCode').value='';
+  if(!pending){cart=[];resetConfirmation();}generation++;clearLookup();dialog.close();result().replaceChildren();el('storeCode').value='';
  }
  function clearPendingRecord(id){try{const saved=JSON.parse(w.localStorage.getItem(pendingKey())||'null');if(saved?.id===id)w.localStorage.removeItem(pendingKey());}catch(_){}}
  function restore(){
@@ -91,7 +98,7 @@ function bind(w){
   const r=await rpc('backoffice_store_scan',{p_code:code});
   if(!r?.ok){status(r?.error||'條碼查詢失敗',true);return;}
   const p=r.data;if(!p||!['product','serial'].includes(p.kind)){
-   unknownCode=p?.kind==='unknown'?code:'';status(p?.message||'找不到條碼',true);renderSearch();return;
+   unknownCode=p?.kind==='unknown'?code:'';status(p?.message||'找不到條碼',true);renderSearch();if(unknownCode)suggest(unknownCode);return;
   }
   unknownCode='';result().replaceChildren();
   const card=text('div','','store-result-card');card.append(text('strong',p.name),text('div','SKU：'+(p.sku||'—')+'｜庫存：'+p.qty+'｜售價：'+money(p.price||0)));
@@ -108,7 +115,7 @@ function bind(w){
  }
  async function handle(code,token){
   if(!dialog.open||token!==generation||!auth()||owner!==user())return;
-  result().replaceChildren();unknownCode='';renderSearch();status('辨識中…');
+  result().replaceChildren();clearLookup();unknownCode='';renderSearch();status('辨識中…');
   if(['checkout','product'].includes(mode)){await productScan(code);return;}
   if(mode==='receive'){
    const find=()=> (w.DK.loadPurchaseOrdersRaw?.(false)||[]).find(o=>norm(o.orderNo||o.order_no)===norm(code)||norm(o.id)===norm(code));
@@ -142,13 +149,13 @@ function bind(w){
  function renderSearch(){
   const host=el('storeSearchResults');host.replaceChildren();
   const q=norm(el('storeSearch').value);if(!q||!['checkout','product'].includes(mode))return;
-  for(const i of (w.DK.getItems?.()||[]).filter(i=>norm(i.name+' '+i.sku+' '+i.spec).includes(q)).slice(0,12)){
+  for(const i of (w.DK.getItems?.()||[]).filter(i=>norm(i.name+' '+i.sku+' '+i.spec+' '+i.brand+' '+i.model).includes(q)).slice(0,12)){
    const row=text('div','','store-search-choice');row.append(text('span',i.name+'｜'+(i.sku||'未填 SKU')));
    const actions=text('span','');if(i.sku)actions.append(button(mode==='checkout'?'加入／查核':'查詢',()=>enqueue(i.sku)));
    if(unknownCode&&isAdmin())actions.append(button('將此條碼綁定',async()=>{
     if(working||pending||queued||!isAdmin()||!unknownCode)return;
     const code=unknownCode;if(!w.confirm('確認將條碼 '+code+' 綁定至 '+i.name+'？此為商品共用條碼，不是個別 S/N。'))return;
-    working=true;lockControls();try{const r=await rpc('backoffice_store_bind_barcode',{p_code:code,p_item_id:i.id});if(!r?.ok){status(r?.error||'綁定未確認，請重新掃描查詢。',true);return;}unknownCode='';status('已綁定商品條碼；請重新掃描。');renderSearch();}catch(_){status('綁定結果待核對，請重新掃描。',true);}finally{working=false;lockControls();focus();}
+    working=true;lockControls();try{const r=await rpc('backoffice_store_bind_barcode',{p_code:code,p_item_id:i.id});if(!r?.ok){status(r?.error||'綁定未確認，請重新掃描查詢。',true);return;}unknownCode='';clearLookup();status('已綁定商品條碼；請重新掃描。');renderSearch();}catch(_){status('綁定結果待核對，請重新掃描。',true);}finally{working=false;lockControls();focus();}
    }));
    row.append(actions);host.append(row);
   }
