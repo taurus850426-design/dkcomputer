@@ -6059,7 +6059,7 @@
       if (excludeEl) {excludeEl.checked = !!(item && item.exclude_from_inventory_value);excludeEl.disabled=!!item?.assembly_id;}
       const itemDeleteBtn = getItemEditorField("itemDelete") || document.getElementById("itemDelete");
       if (itemDeleteBtn) itemDeleteBtn.hidden = !item || !!item.assembly_id || !canPerm("deleteItem");
-      if (itemEditorModal) itemEditorModal.hidden = false;
+      if (itemEditorModal) { itemEditorModal.dataset.itemId = id || ""; itemEditorModal.hidden = false; }
       v2Hide(itemMsg);
       try { updateItemDuplicateHint(); } catch (_) {}
     }
