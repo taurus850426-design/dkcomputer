@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
-    <link rel="stylesheet" href="./admin-store-workspace.css?v=2" />
+    <link rel="stylesheet" href="./admin-store-workspace.css?v=3" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet" />
   <style>
 .order-search-category { display: inline-block; margin-inline-end: .45em; padding: .1em .45em; border-radius: .35em; background: #e0e7ff; color: #312e81; font-size: .85em; white-space: nowrap; }
@@ -77,29 +77,29 @@
             </nav>
             <section class="store-scan" aria-labelledby="storeModeTitle">
               <h3 id="storeModeTitle">快速結帳</h3><p id="storeModeHint" class="muted"></p>
-              <div id="storeReceiptModes" class="actions" hidden><button id="storeReceiptDirect" type="button" class="btn btn-primary">直接掃碼入庫</button><button id="storeReceiptPurchase" type="button" class="btn btn-ghost">叫貨單入庫</button></div>
+              <div id="storeReceiptModes" class="actions" hidden><button id="storeReceiptDirect" type="button" class="btn btn-primary">直接掃碼入庫</button><button id="storeReceiptPurchase" type="button" class="btn btn-ghost">叫貨單入庫</button><button id="storeReceiptBackfill" type="button" class="btn btn-ghost">既有庫存補登</button></div>
               <div id="storeGenericScan" class="store-scan-row"><input id="storeCode" type="text" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" aria-label="掃描或輸入條碼" placeholder="掃描或輸入條碼後按 Enter" /><button type="button" class="btn btn-primary" id="storeScan">辨識</button></div>
               <p class="muted small">掃碼前請切換英文輸入法（Windows：Win + 空白鍵，選 ENG）。</p>
               <p id="storeMessage" class="store-message" role="status" aria-live="polite"></p>
-              <div id="storeResult"></div>
+              <div id="storeResult"></div><div id="storeLookupResults" hidden></div>
               <div id="storeSearchPanel" hidden><label for="storeSearch">找不到條碼？搜尋庫存商品</label><input id="storeSearch" type="search" autocomplete="off" placeholder="品名／SKU" /><div id="storeSearchResults"></div></div>
               <button id="storePurchaseList" type="button" class="btn btn-ghost" hidden data-admin-only>開啟叫貨單清單</button>
               <section id="storeDirectReceipt" data-admin-only hidden>
-                <p class="form-hint">只用於尚未登記的實際新到貨。已有叫貨單請使用叫貨單入庫；既有庫存補登序號不可再增加庫存。</p>
-                <label for="receiptBarcode"><strong>1. 掃商品共用條碼（EAN／SKU）</strong></label>
+                <p id="receiptHelp" class="form-hint">只用於尚未登記的實際新到貨。已有叫貨單請使用叫貨單入庫；既有庫存請選「既有庫存補登」。</p>
+                <label for="receiptBarcode"><strong>1. 掃商品共用條碼（EAN／UPC／P/N）</strong></label>
                 <div class="store-scan-row"><input id="receiptBarcode" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="例如盒背 EAN" /><button id="receiptFind" type="button" class="btn btn-primary">辨識商品</button><button id="receiptRescan" type="button" class="btn btn-ghost" hidden>重掃商品</button></div>
                 <div id="receiptProduct" aria-live="polite"></div>
-                <div id="receiptUnknown" hidden>
+                <div id="receiptUnknown" hidden><div id="receiptLookup"></div>
                   <label for="receiptSearch">搜尋既有庫存（包括已售完品項）</label><input id="receiptSearch" type="search" autocomplete="off" placeholder="商品名稱／SKU" /><div id="receiptChoices"></div>
-                  <details id="receiptNew"><summary>找不到既有品項？建立全新品項</summary><div class="store-fields"><label>商品名稱<input id="receiptName" maxlength="160" /></label><label>分類<select id="receiptCategory"></select></label><label>建議售價（選填）<input id="receiptPrice" type="number" min="1" step="1" placeholder="未填不可快速結帳" /></label></div><button id="receiptUseNew" type="button" class="btn btn-ghost">使用此新商品資料</button></details>
+                  <details id="receiptNew"><summary>找不到既有品項？建立全新品項</summary><div class="store-fields"><label>商品名稱<input id="receiptName" maxlength="160" /></label><label>品牌<input id="receiptBrand" maxlength="80" /></label><label>原廠型號／料號<input id="receiptModel" maxlength="100" /></label><label>完整規格<input id="receiptSpec" maxlength="300" /></label><label>分類<select id="receiptCategory"></select></label><label>建議售價（選填）<input id="receiptPrice" type="number" min="1" step="1" placeholder="未填不可快速結帳" /></label></div><button id="receiptUseNew" type="button" class="btn btn-ghost">使用此新商品資料</button></details>
                 </div>
                 <div id="receiptDetails" hidden>
-                  <label for="receiptSerial"><strong>2. 逐件掃描側邊 S/N（個別序號）</strong></label>
+                  <label for="receiptSerial"><strong id="receiptSerialLabel">2. 逐件掃描側邊 S/N（個別序號）</strong></label>
                   <div class="store-scan-row"><input id="receiptSerial" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="每盒掃一次，按 Enter 加入" /><button id="receiptAddSerial" type="button" class="btn btn-primary">加入序號</button></div>
                   <div id="receiptSerials" class="store-receipt-serials"></div>
-                  <div class="store-fields"><label>本批單件成本<input id="receiptCost" type="number" min="0.01" step=".01" /></label><label>出資方<select id="receiptFunding"><option value="hala">HALA</option><option value="boss">BOSS</option></select></label><label>備註／廠商（選填）<input id="receiptNote" maxlength="160" /></label></div>
+                  <div id="receiptCostFields" class="store-fields"><label>本批單件成本<input id="receiptCost" type="number" min="0.01" step=".01" /></label><label>出資方<select id="receiptFunding"><option value="hala">HALA</option><option value="boss">BOSS</option></select></label><label>備註／廠商（選填）<input id="receiptNote" maxlength="160" /></label></div>
                   <p id="receiptTotal" class="store-result-card" aria-live="polite">0 件</p>
-                  <label class="store-confirm"><input id="receiptConfirmed" type="checkbox" /> 已核對數量、成本、出資方，確認本批尚未入庫</label>
+                  <label class="store-confirm"><input id="receiptConfirmed" type="checkbox" /> <span id="receiptConfirmText">已核對數量、成本、出資方，確認本批尚未入庫</span></label>
                   <div class="actions"><button id="receiptSubmit" class="btn btn-primary" type="button" disabled>確認入庫</button><button id="receiptReset" class="btn btn-ghost" type="button">清空／換商品</button></div>
                 </div>
                 <p id="receiptStatus" class="store-message" role="status" aria-live="polite"></p>
@@ -3936,7 +3936,7 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-store-receipt.js?v=1"></script><script src="./admin-store-workspace.js?v=2"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-barcode-lookup.js?v=1"></script><script src="./admin-store-receipt.js?v=2"></script><script src="./admin-store-workspace.js?v=3"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script>
