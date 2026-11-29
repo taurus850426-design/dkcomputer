@@ -49,6 +49,22 @@ test('store checkout: exact serial, alias, atomic ordinary order, idempotency, s
   const second={...payload,items:[{item_id:'PS2',qty:1,unit_price:2000,serials:[]}],discount:0,received_amount:2000};
   // Staff may use existing order permissions; stock and cost still written by core.
   const staffOrder=await checkout(key2,second);assert.ok(staffOrder.id);
+  // A preassembled machine's serial must sell the machine once, never its component again.
+  await db.exec("reset role;insert into inventory_items(id,sku,name,category,condition,status,qty_on_hand,price_list) values('POS-COMP','POS-COMP','Synthetic CPU','處理器','NEW','READY',0,4000)");
+  await role(uid);
+  const inbound=await rpc('backoffice_admin_adjust_stock',['POS-COMP',2,'IN',3000,'Synthetic initial stock','2026-11-07',null,null,null]);
+  await rpc('backoffice_assign_inbound_funding',[inbound.ledger_id,'boss']);
+  const asmPayload={name:'Synthetic POS PC',serial_no:'POS-PC-SN',parts:[{item_id:'POS-COMP',qty:1,serials:[],serial_note:'原廠未提供序號'}]};
+  const preview=await rpc('backoffice_assembly_operation',['preview',null,JSON.stringify(asmPayload)]);
+  const assembled=await rpc('backoffice_assembly_operation',['create','55555555-5555-4555-8555-555555555555',JSON.stringify({...asmPayload,signature:preview.signature,reviewed:true})]);
+  await db.exec('reset role');await db.query('update inventory_items set price_list=5000 where id=$1',[assembled.item_id]);await role(uid);
+  assert.equal((await scan('POS-PC-SN')).serial_available,true);
+  const asale=await checkout('66666666-6666-4666-8666-666666666666',{...payload,items:[{item_id:assembled.item_id,qty:1,unit_price:5000,serials:['POS-PC-SN']}],sales_type:'整機',discount:0,received_amount:5000});
+  assert.ok(asale.id);assert.equal((await scan('POS-PC-SN')).serial_status,'sold');
+  await db.exec('reset role');
+  assert.equal(Number((await db.query("select qty_on_hand from inventory_items where id='POS-COMP'")).rows[0].qty_on_hand),1);
+  assert.equal(Number((await db.query("select count(*) n from inventory_ledger where ref_id=$1",[asale.id])).rows[0].n),1);
+  assert.equal(Number((await db.query("select cogs_total from order_costs where order_id=$1",[asale.id])).rows[0].cogs_total),3000);
   await db.exec("reset role;set role anon;set request.jwt.claim.sub=''");
   await assert.rejects(()=>scan('SKU-GPU'),/permission denied/);
  }finally{await db.close();}
