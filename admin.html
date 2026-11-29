@@ -3771,6 +3771,13 @@
         </div>
         <div class="field"><label for="itemPriceFloor">最低價</label><input id="itemPriceFloor" type="number" min="0" step="1" /></div>
         <div id="itemCoolpcLookupResults" class="field full" hidden aria-live="polite"></div>
+        <details id="itemPriceFollow" class="field full" data-admin-only hidden>
+          <summary>售價模式 <strong id="itemPriceFollowMode">固定售價</strong></summary>
+          <p id="itemPriceFollowStatus" class="form-hint" role="status"></p>
+          <div class="actions" style="flex-wrap:wrap"><input id="itemPriceFollowQuery" type="search" maxlength="120" placeholder="輸入完整型號，例如 NV3500 512G" style="flex:1;min-width:160px" /><button id="itemPriceFollowSearch" type="button" class="btn btn-ghost">查找原價屋品項</button><button id="itemPriceFollowStop" type="button" class="btn btn-ghost" hidden>改為固定售價</button></div>
+          <div id="itemPriceFollowCandidates"></div>
+          <p class="form-hint">首次人工確認規格後，僅跟隨此來源品項。低於成本／最低價、異常變動超過 20%、規格或售價被手動修改、來源下架時暫停；舊訂單不變。</p>
+        </details>
         <div class="field"><label for="itemInboundDate">入庫日</label><input id="itemInboundDate" type="date" /></div>
         <div class="field"><label for="itemReplenishmentGroup">補貨規格群組</label><select id="itemReplenishmentGroup"><option value="">不納入補貨</option></select></div>
         <div id="itemReplenishmentWarn" class="field full" hidden>
@@ -3944,10 +3951,10 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=6"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129priceFollow1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=6"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
-    <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script>
+    <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script><script src="./admin-item-price-follow.js?v=1"></script>
     <script src="./used-valuation-admin.js?v=20260927stage32"></script>
     <script src="./used-market-auto-admin.js?v=20260929stage35"></script>
     <script src="./used-valuation-engine-admin.js?v=20260912s04"></script>
