@@ -27,10 +27,10 @@ function bind(w){
  const rpc=(name,args)=>w.stage7Rpc(name,args);
  const user=()=>w.DK?.getCurrentAdminUser?.()?.userId||'';
  const pendingKey=()=> 'dk_store_pending_v1:'+user();
- const modes={checkout:['快速結帳','掃商品條碼或 S/N；每次辨識只加入清單，確認收款後才正式結帳。'],receive:['到貨入庫','掃描或輸入叫貨單編號，再使用原本的到貨與序號登記。'],assembly:['電腦組裝','掃描既有訂單編號，直接進入原本的組裝及檢測核對。'],delivery:['訂單交付','掃描原訂單編號，核對尾款及交付，不建立第二張訂單。'],product:['商品查詢','掃商品條碼、SKU 或 S/N，查詢售價及可用庫存。'],aftersale:['售後查詢','掃 S/N 或原始訂單編號，查詢原交易及檢測紀錄。']};
+ const modes={checkout:['快速結帳','掃商品條碼或 S/N；每次辨識只加入清單，確認收款後才正式結帳。'],receive:['到貨入庫','直接掃描商品及序號，或使用原本的叫貨單到貨。'],assembly:['電腦組裝','掃描既有訂單編號，直接進入原本的組裝及檢測核對。'],delivery:['訂單交付','掃描原訂單編號，核對尾款及交付，不建立第二張訂單。'],product:['商品查詢','掃商品條碼、SKU 或 S/N，查詢售價及可用庫存。'],aftersale:['售後查詢','掃 S/N 或原始訂單編號，查詢原交易及檢測紀錄。']};
  let mode='checkout',cart=[],queue=Promise.resolve(),queued=0,working=false,unknownCode='',pending=null,generation=0,owner='';
  const status=(msg,error=false)=>{el('storeMessage').textContent=msg;el('storeMessage').dataset.error=String(error);};
- const focus=()=>{if(dialog.open&&!pending&&!working)el('storeCode').focus();};
+ const focus=()=>{if(dialog.open&&!pending&&!working){if(mode==='receive'&&w.DKDirectReceipt?.isDirect())w.DKDirectReceipt.focus();else el('storeCode').focus();}};
  const text=(tag,value,cls)=>{const node=d.createElement(tag);node.textContent=value;if(cls)node.className=cls;return node;};
  const button=(label,fn)=>{const b=text('button',label,'btn btn-ghost btn-sm');b.type='button';b.addEventListener('click',fn);return b;};
  const result=()=>el('storeResult');
@@ -59,14 +59,18 @@ function bind(w){
  function resetConfirmation(){el('storeConfirmed').checked=false;el('storeReceived').value='';}
  function switchMode(next){
   if(pending||working||queued||!modes[next]||(next==='receive'&&!isAdmin()))return;
+  if(mode==='receive'&&next==='receive'&&w.DKDirectReceipt)return;
+  if(mode==='receive'&&next!=='receive'&&w.DKDirectReceipt?.beforeLeave()===false)return;
   mode=next;generation++;unknownCode='';result().replaceChildren();el('storeSearchResults').replaceChildren();el('storeSearch').value='';el('storeCode').value='';
   el('storeModes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   el('storeModeTitle').textContent=modes[mode][0];el('storeModeHint').textContent=modes[mode][1];
   el('storeCart').hidden=mode!=='checkout';el('storeSearchPanel').hidden=!['checkout','product'].includes(mode);el('storePurchaseList').hidden=mode!=='receive';
+  w.DKDirectReceipt?.activate(mode==='receive');
   status('');focus();renderCart();
  }
  function close(force=false){
   if(working||queued)return;
+  if(mode==='receive'&&w.DKDirectReceipt?.beforeLeave()===false)return;
   if(!force&&!pending&&cart.length&&!w.confirm('本次商品尚未結帳，確定清空並返回完整後台？'))return;
   if(!pending){cart=[];resetConfirmation();}generation++;dialog.close();result().replaceChildren();el('storeCode').value='';
  }
@@ -130,6 +134,7 @@ function bind(w){
  }
  function enqueue(raw){
   const code=String(raw||'').trim();if(!code||pending||working||!auth()||!dialog.open)return;
+  if(!/^[!-~]+$/.test(code)){status('條碼有非英文／數字字元；請按 Win + 空白鍵切換 ENG 後重掃。',true);return;}
   if(code.length>120){status('條碼長度超過限制',true);return;}
   el('storeCode').value='';const token=generation;queued++;lockControls();
   queue=queue.then(()=>handle(code,token)).catch(()=>status('辨識失敗，請確認連線後重試。',true)).finally(()=>{queued--;lockControls();focus();});
@@ -189,7 +194,7 @@ function bind(w){
  }
  el('storeOpen').addEventListener('click',show);el('storeClose').addEventListener('click',()=>close());dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  el('storeModes').addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)switchMode(b.dataset.mode);});
- el('storeCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();enqueue(e.target.value);}});
+ el('storeCode').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();enqueue(e.target.value);}});
  el('storeScan').addEventListener('click',()=>enqueue(el('storeCode').value));el('storeSearch').addEventListener('input',renderSearch);el('storePurchaseList').addEventListener('click',()=>navigatePurchase(null));
  el('storeClear').addEventListener('click',()=>{if(!working&&!pending&&!queued&&w.confirm('清空本次商品？（尚未扣庫存）')){cart=[];resetConfirmation();renderCart();focus();}});
  el('storeDiscount').addEventListener('input',()=>{resetConfirmation();renderCart();});
