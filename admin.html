@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
+    <link rel="stylesheet" href="./admin-store-workspace.css?v=1" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet" />
   <style>
 .order-search-category { display: inline-block; margin-inline-end: .45em; padding: .1em .45em; border-radius: .35em; background: #e0e7ff; color: #312e81; font-size: .85em; white-space: nowrap; }
@@ -63,6 +64,40 @@
           <div id="syncStatusBar" class="sync-status-bar" role="status" aria-live="polite" data-admin-only>
             <span id="syncStatusText" class="sync-status-text"></span>
           </div>
+          <div class="store-entry"><button id="storeOpen" type="button" class="btn btn-primary">開啟門市工作台</button><span class="muted small">掃碼、結帳、入庫、交機</span></div>
+          <dialog id="storeWorkspace" class="store-workspace" aria-labelledby="storeTitle">
+            <header class="store-header"><div><span class="muted small">DK COMPUTER / 門市作業</span><h2 id="storeTitle">門市工作台</h2></div><button id="storeClose" type="button" class="btn btn-ghost">完整後台</button></header>
+            <nav id="storeModes" class="store-modes" aria-label="門市作業">
+              <button type="button" class="store-mode" data-mode="checkout"><strong>快速結帳</strong><small>掃商品、收款</small></button>
+              <button type="button" class="store-mode" data-mode="receive" data-admin-only><strong>到貨入庫</strong><small>掃叫貨單</small></button>
+              <button type="button" class="store-mode" data-mode="assembly"><strong>電腦組裝</strong><small>掃訂單、核對序號</small></button>
+              <button type="button" class="store-mode" data-mode="delivery"><strong>訂單交付</strong><small>掃訂單、尾款及交機</small></button>
+              <button type="button" class="store-mode" data-mode="product"><strong>商品查詢</strong><small>售價、庫存</small></button>
+              <button type="button" class="store-mode" data-mode="aftersale"><strong>售後查詢</strong><small>序號、原訂單</small></button>
+            </nav>
+            <section class="store-scan" aria-labelledby="storeModeTitle">
+              <h3 id="storeModeTitle">快速結帳</h3><p id="storeModeHint" class="muted"></p>
+              <div class="store-scan-row"><input id="storeCode" type="text" autocomplete="off" maxlength="120" aria-label="掃描或輸入條碼" placeholder="掃描或輸入條碼後按 Enter" /><button type="button" class="btn btn-primary" id="storeScan">辨識</button></div>
+              <p id="storeMessage" class="store-message" role="status" aria-live="polite"></p>
+              <div id="storeResult"></div>
+              <div id="storeSearchPanel" hidden><label for="storeSearch">找不到條碼？搜尋庫存商品</label><input id="storeSearch" type="search" autocomplete="off" placeholder="品名／SKU" /><div id="storeSearchResults"></div></div>
+              <button id="storePurchaseList" type="button" class="btn btn-ghost" hidden data-admin-only>開啟叫貨單清單</button>
+            </section>
+            <section id="storeCart" class="store-cart">
+              <h3>本次商品 <span id="storeCount" class="muted small">0 件</span></h3>
+              <div class="table-wrap"><table class="table table-compact"><thead><tr><th>商品／序號</th><th>數量</th><th>單價</th><th>小計</th><th>操作</th></tr></thead><tbody id="storeCartRows"></tbody></table></div>
+              <div class="store-payment">
+                <div class="store-fields">
+                  <label>銷售類型<select id="storeSalesType"><option>零組件</option><option>整機</option><option>零件升級</option><option>周邊</option></select></label>
+                  <label>付款方式<select id="storePayment"><option value="cash">現金</option><option value="transfer">轉帳</option><option value="card">刷卡</option></select></label>
+                  <label>客戶姓名（選填）<input id="storeCustomer" maxlength="80" autocomplete="off" /></label>
+                  <label>折扣金額<input id="storeDiscount" type="number" min="0" step="1" value="0" /></label>
+                  <label>付款備註（選填）<input id="storePaymentReference" maxlength="120" autocomplete="off" /></label>
+                </div>
+                <div class="store-totals"><span>商品小計 <strong id="storeSubtotal">NT$ 0</strong></span><span>應收總額 <strong id="storeDue">NT$ 0</strong></span><label>實收金額<input id="storeReceived" type="number" min="0" step="1" placeholder="確認實際收款" /></label><button type="button" class="btn btn-ghost btn-sm" id="storeFillReceived">已收足並交付</button><label class="store-confirm"><input id="storeConfirmed" type="checkbox" /> 已實際收款、商品已交付</label><button id="storeCheckout" type="button" class="btn btn-primary" disabled>確認收款並結帳</button><button type="button" class="btn btn-ghost" id="storeClear">清空本次商品</button></div>
+              </div>
+            </section>
+          </dialog>
           <nav class="admin-nav" aria-label="後台導航">
             <div class="tabs admin-nav-groups" role="tablist" aria-label="工作區">
               <button class="tab admin-nav-group active" type="button" data-nav-group="ops">營運</button>
@@ -3879,7 +3914,7 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129cost1"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-store-workspace.js?v=1"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script>
