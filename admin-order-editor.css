@@ -56,3 +56,12 @@
     padding: 8px;
   }
 }
+
+#orderForm .order-cost-summary { float: right; font-weight: 700; overflow-wrap: anywhere; }
+#orderForm #orderCostBreakdown { margin-top: 8px; min-width: 0; }
+#orderForm #orderCostBreakdown td { white-space: normal; overflow-wrap: anywhere; }
+#categoryCostSettings { padding: 10px 0; }
+#categoryCostSettings input { width: 85px; }
+@media (max-width: 640px) {
+  #orderForm .order-cost-summary { float: none; display: block; margin-left: 18px; }
+}
