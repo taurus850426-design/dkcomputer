@@ -2,25 +2,55 @@
   "version": 1,
   "products": [
     {
-      "codes": ["6955914620971", "887184018973", "BNV3500512G-RGX"],
+      "codes": [
+        "6955914620971",
+        "887184018973",
+        "BNV3500512G-RGX"
+      ],
       "name": "BIWIN 佰維 NV3500 512GB SSD",
       "brand": "BIWIN",
       "model": "BNV3500512G-RGX",
       "category": "SSD",
       "spec": "512GB / PCIe Gen3 x4 / NVMe / M.2 2280",
       "sources": [
-        {"label": "原廠規格", "url": "https://tw.biwintech.com/product/nv3500-gen-3-ssd/"},
-        {"label": "產品條碼對照", "url": "https://nictaustralia.com.au/product?sku=BIW-NV3500-512G"}
+        {
+          "label": "原廠規格",
+          "url": "https://tw.biwintech.com/product/nv3500-gen-3-ssd/"
+        },
+        {
+          "label": "產品條碼對照",
+          "url": "https://nictaustralia.com.au/product?sku=BIW-NV3500-512G"
+        }
       ]
     },
     {
-      "codes": ["4711085937841", "842243027181", "ALEG-710-1TCS"],
+      "codes": [
+        "4711085937841",
+        "842243027181",
+        "ALEG-710-1TCS"
+      ],
       "name": "ADATA 威剛 LEGEND 710 1TB SSD",
       "brand": "ADATA",
       "model": "ALEG-710-1TCS",
       "category": "SSD",
       "spec": "1TB / PCIe Gen3 x4 / NVMe / M.2 2280",
-      "sources": [{"label": "原廠規格及 EAN 對照", "url": "https://webapi3.adata.com/storage/downloadfile/datasheet_legend_710_pcie_gen3_x4_m2_2280_ssd_20230215.pdf"}]
+      "sources": [
+        {
+          "label": "原廠規格及 EAN 對照",
+          "url": "https://webapi3.adata.com/storage/downloadfile/datasheet_legend_710_pcie_gen3_x4_m2_2280_ssd_20230215.pdf"
+        }
+      ]
+    },
+    {
+      "codes": [
+        "CT1000E100SSD8"
+      ],
+      "name": "美光 Crucial E100 1TB SSD",
+      "brand": "Crucial",
+      "model": "CT1000E100SSD8",
+      "category": "SSD",
+      "spec": "1TB / PCIe Gen4 x4 / NVMe / M.2 2280",
+      "sources": []
     }
   ]
 }

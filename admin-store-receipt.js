@@ -7,9 +7,10 @@ const conditionLabel=x=>({NEW:'全新',USED:'中古',REFURB:'整新'}[x]||x||'�
 const user=()=>w.DK?.getCurrentAdminUser?.()?.userId||'';
 const authorized=()=>w.DK?.isAdminAuthed?.()===true&&w.stage7IsAdminRole?.()===true&&!!user();
 const key=()=> 'dk_store_receipt_pending_v1:'+user();
-let active=false,direct=true,backfill=false,lookupGeneration=0,barcode='',product=null,newItem=null,candidate=null,serials=[],busy=false,pending=null,actor='',identity='barcode',savedLabels=[];
+let active=false,direct=true,backfill=false,lookupGeneration=0,barcode='',product=null,newItem=null,candidate=null,serials=[],busy=false,pending=null,actor='',identity='barcode',savedLabels=[],batchPart='',stagedSerial='';
+const parse=raw=>w.DKStoreScanCode?.parse(raw)||{kind:'plain',code:String(raw||'').trim()};
 const serialOnly=()=>identity!=='barcode';
-const hasDraft=()=>!!(barcode||product||newItem||serials.length);
+const hasDraft=()=>!!(barcode||product||newItem||serials.length||stagedSerial);
 const msg=(value,error=false)=>{el('receiptStatus').textContent=value;el('receiptStatus').dataset.error=String(error);};
 const make=(tag,value,cls)=>{const e=d.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
 const compact=v=>norm(v).normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');
@@ -30,13 +31,16 @@ function relevance(item,row){
  return (modelHit?100:0)+(nameHit?40:0)+termHits*25+(hasBrand?8:0)+(expected.some(c=>actual.includes(c))?6:0);
 }
 const button=(label,fn)=>{const b=make('button',label,'btn btn-ghost btn-sm');b.type='button';b.addEventListener('click',fn);return b;};
-function focus(){if(active&&direct&&!busy&&!pending)(product||newItem?(identity==='generated'?el('receiptGenerate'):el('receiptSerial')):serialOnly()?el('receiptSearch'):el('receiptBarcode')).focus();}
+function focus(){if(active&&direct&&!busy&&!pending)(product||newItem?(identity==='generated'?el('receiptGenerate'):el('receiptSerial')):serialOnly()?(identity==='serial'&&!stagedSerial?el('receiptBarcode'):el('receiptSearch')):el('receiptBarcode')).focus();}
 function resetConfirm(){el('receiptConfirmed').checked=false;}
 function render(){
  const locked=busy||!!pending;
  const selected=!!product||!!newItem;
  el('receiptIdentity').value=identity;el('receiptIdentity').disabled=locked;
- el('receiptBarcodeFields').hidden=serialOnly();
+ el('receiptBarcodeFields').hidden=identity==='generated'||(identity==='serial'&&selected);
+ el('receiptBarcodeLabel').textContent=identity==='serial'?'1. 可先掃 S/N＋P/N 自動推薦，或直接搜尋庫存':'1. 掃商品共用條碼或 S/N＋P/N';
+ el('receiptParsed').hidden=!batchPart&&!stagedSerial;
+ el('receiptParsed').textContent=[stagedSerial?'待加入 S/N：'+stagedSerial:'',batchPart?'P/N：'+batchPart:''].filter(Boolean).join('｜');
  el('receiptSerialFields').hidden=identity==='generated';
  el('receiptGenerateFields').hidden=identity!=='generated';
  el('receiptGenerate').disabled=locked||serials.length>=100;
@@ -49,7 +53,7 @@ function render(){
  el('receiptRename').hidden=!renameVisible;
  el('receiptOldName').textContent=renameVisible?'原名稱：'+product.name:'';
  el('receiptRenameEnabled').disabled=locked;el('receiptRenameName').disabled=locked||!el('receiptRenameEnabled').checked;
- el('receiptLookup').hidden=!barcode||!!newItem||!!product&&(!backfill||!!candidate);
+ el('receiptLookup').hidden=(!barcode&&!batchPart)||!!newItem||!!product&&(!backfill||!!candidate);
  el('receiptConfirmText').textContent=backfill?'已確認這些是現有庫存實物的條碼；只補登，不增加庫存':'已核對數量、成本、出資方，確認本批尚未入庫';
  el('receiptSerialLabel').textContent=identity==='generated'?'2. 每件產生一個 DK 專屬序號':backfill&&!serialOnly()?'2. 掃個別 S/N（選填；只補商品條碼可跳過）':'2. 逐件掃描側邊 S/N（個別序號）';
  el('receiptUnknown').hidden=(!barcode&&!serialOnly())||selected;
@@ -60,12 +64,12 @@ function render(){
  const list=el('receiptSerials');list.replaceChildren();
  for(const sn of serials){const chip=make('span',sn);const b=button('移除',()=>{if(locked)return;serials=serials.filter(s=>s!==sn);resetConfirm();render();focus();});b.disabled=locked;chip.append(b);list.append(chip);}
  for(const id of ['receiptBarcode','receiptFind','receiptSearch','receiptName','receiptBrand','receiptModel','receiptSpec','receiptCategory','receiptPrice','receiptUseNew','receiptSerial','receiptAddSerial','receiptCost','receiptFunding','receiptNote','receiptConfirmed','receiptReset','receiptRescan','storeReceiptDirect','storeReceiptPurchase','storeReceiptBackfill'])el(id).disabled=locked;
- el('receiptBarcode').readOnly=!!barcode;el('receiptRescan').hidden=!barcode;
+ el('receiptBarcode').readOnly=!!barcode||!!stagedSerial;el('receiptRescan').hidden=!barcode&&!stagedSerial;
  el('receiptSubmit').textContent=pending?'重試／核對原入庫':backfill?'確認補登（不入庫）':'確認入庫';
  el('receiptSubmit').disabled=busy||(!pending&&(!selected||(serialOnly()&&!serials.length)||(!backfill&&(!serials.length||!Number.isFinite(cost)||cost<=0||Math.round(cost*100)/100!==cost))||!el('receiptConfirmed').checked||(renameVisible&&el('receiptRenameEnabled').checked&&!el('receiptRenameName').value.trim())));
 }
 function reset(){
- lookupGeneration++;el('receiptLookup').replaceChildren();barcode='';product=null;newItem=null;candidate=null;serials=[];el('receiptRenameEnabled').checked=false;el('receiptRenameName').value='';el('receiptChoiceHint').textContent='';el('receiptBarcode').value='';el('receiptSerial').value='';el('receiptSearch').value='';el('receiptName').value='';for(const id of ['receiptBrand','receiptModel','receiptSpec'])el(id).value='';el('receiptPrice').value='';el('receiptCost').value='';el('receiptNote').value='';el('receiptFunding').value='hala';el('receiptCondition').value='USED';el('receiptNew').open=false;el('receiptChoices').replaceChildren();resetConfirm();render();
+ lookupGeneration++;el('receiptLookup').replaceChildren();barcode='';product=null;newItem=null;candidate=null;serials=[];batchPart='';stagedSerial='';el('receiptRenameEnabled').checked=false;el('receiptRenameName').value='';el('receiptChoiceHint').textContent='';el('receiptBarcode').value='';el('receiptSerial').value='';el('receiptSearch').value='';el('receiptName').value='';for(const id of ['receiptBrand','receiptModel','receiptSpec'])el(id).value='';el('receiptPrice').value='';el('receiptCost').value='';el('receiptNote').value='';el('receiptFunding').value='hala';el('receiptCondition').value='USED';el('receiptNew').open=false;el('receiptChoices').replaceChildren();resetConfirm();render();
 }
 function restore(){
  pending=null;
@@ -102,17 +106,34 @@ function choices(){
  hint.textContent=ranked.length?(q?'搜尋結果：請核對型號、容量及品相。':'建議對應庫存：請核對型號、容量及品相，再選取。'):(q||candidate?'找不到相符品項，請改用較短的型號、品牌或 SKU 搜尋。':'輸入庫存品名或 SKU 搜尋。');
  for(const {item} of ranked.slice(0,16)){
   const row=make('div',[item.name,item.brand,item.model,item.spec,conditionLabel(item.condition),item.sku||'無 SKU','庫存 '+(item.qty_on_hand||0)].filter(Boolean).join('｜'),'store-search-choice');
-  row.append(button('選取既有品項',()=>{if(busy||pending||(!barcode&&!serialOnly())||product||newItem||!authorized())return;product={item_id:item.id,name:item.name,qty:item.qty_on_hand,sku:item.sku,condition:item.condition};resetConfirm();render();msg(backfill?'已選取；請核對名稱與條碼，確認補登才會儲存。':'已選取；確認入庫時才儲存條碼綁定。');focus();}));host.append(row);
+  row.append(button('選取既有品項',()=>{if(busy||pending||(!barcode&&!serialOnly())||product||newItem||!authorized())return;if(stagedSerial&&norm(stagedSerial)===norm(item.sku)){msg('掃到商品共用 SKU，請重掃個別 S/N。',true);return;}if(stagedSerial&&batchPart&&!w.confirm('請核對實物 P/N '+batchPart+' 是否與所選品項「'+item.name+'」完全相符。'))return;
+ product={item_id:item.id,name:item.name,qty:item.qty_on_hand,sku:item.sku,condition:item.condition};
+ acceptStaged();resetConfirm();render();msg(backfill?'已選取；請核對實物與序號，確認補登才會儲存。':'已選取；確認入庫時才儲存商品及序號。');focus();}));host.append(row);
  }
 }
 async function lookupExternal(code,part=false){
  if(!w.DKBarcodeLookup)return;const t=++lookupGeneration,host=el('receiptLookup');host.textContent='正在查詢商品資料…';
- const r=await w.DKBarcodeLookup.lookup(code,{part});if(t!==lookupGeneration||!active||!direct||(product&&!backfill)||newItem||barcode!==norm(code)||!authorized())return;
- w.DKBarcodeLookup.render(host,r,row=>{if(t!==lookupGeneration||(product&&!backfill)||newItem||barcode!==norm(code)||!authorized())return;candidate=row;if(backfill){el('receiptSearch').value='';el('receiptRenameName').value=String(row.name||'').slice(0,160);el('receiptRenameEnabled').checked=!!row.name;resetConfirm();choices();render();}else{el('receiptSearch').value='';choices();}if(!backfill){el('receiptName').value=row.name||'';el('receiptBrand').value=row.brand||'';el('receiptModel').value=row.model||'';el('receiptSpec').value=row.spec||'';const cat=el('receiptCategory');cat.value=[...cat.options].some(o=>o.value===row.category)?row.category:(row.category==='SSD'&&[...cat.options].some(o=>o.value==='硬碟')?'硬碟':'');el('receiptNew').open=true;}msg(backfill&&product?'已帶入商品名稱，請核對後確認補登。':'已帶入候選資料，請核對實物與既有庫存再選取。');},()=>lookupExternal(code,true));
+ const r=await w.DKBarcodeLookup.lookup(code,{part});const currentCode=()=>barcode||batchPart;if(t!==lookupGeneration||!active||!direct||(product&&!backfill)||newItem||norm(currentCode())!==norm(code)||!authorized())return;
+ if(batchPart&&r.candidates?.length===1&&norm(r.candidates[0].model)===norm(code)){
+  candidate=r.candidates[0];el('receiptSearch').value='';choices();
+ }
+ w.DKBarcodeLookup.render(host,r,row=>{if(t!==lookupGeneration||(product&&!backfill)||newItem||norm(currentCode())!==norm(code)||!authorized())return;candidate=row;if(backfill){el('receiptSearch').value='';el('receiptRenameName').value=String(row.name||'').slice(0,160);el('receiptRenameEnabled').checked=!!row.name&&!batchPart;resetConfirm();choices();render();}else{el('receiptSearch').value='';choices();}if(!backfill){el('receiptName').value=row.name||'';el('receiptBrand').value=row.brand||'';el('receiptModel').value=row.model||'';el('receiptSpec').value=row.spec||'';const cat=el('receiptCategory');cat.value=[...cat.options].some(o=>o.value===row.category)?row.category:(row.category==='SSD'&&[...cat.options].some(o=>o.value==='硬碟')?'硬碟':'');el('receiptNew').open=true;}msg(backfill&&product?'已帶入商品名稱，請核對後確認補登。':'已帶入候選資料，請核對實物與既有庫存再選取。');},()=>lookupExternal(code,true));
+}
+function acceptStaged(){
+ if(stagedSerial){serials.push(stagedSerial);stagedSerial='';el('receiptBarcode').value='';}
 }
 async function find(){
- if(serialOnly()||busy||pending||barcode||!authorized()||!active||!direct)return;
- const code=el('receiptBarcode').value.trim();if(!ascii(code)){msg('請切換英文輸入法（Win + 空白鍵 → ENG），重新掃商品共用條碼。',true);return;}
+ if(identity==='generated'||busy||pending||barcode||stagedSerial||product||newItem||!authorized()||!active||!direct)return;
+ const parsed=parse(el('receiptBarcode').value);
+ if(parsed.kind==='serial'||identity==='serial'&&parsed.kind==='plain'&&ascii(parsed.code)){
+  identity='serial';stagedSerial=parsed.serial||parsed.code;batchPart=norm(parsed.part);
+  el('receiptBarcode').value=stagedSerial;el('receiptSearch').value=batchPart;
+  if(batchPart)el('receiptModel').value=batchPart;
+  choices();render();msg('已拆解個別 S/N'+(batchPart?' 與 P/N':'')+'；請選取正確品項，確認後才儲存。');focus();
+  if(batchPart)lookupExternal(batchPart,true);
+  return;
+ }
+ const code=parsed.code||'';if(!ascii(code)){msg('請切換英文輸入法（Win + 空白鍵 → ENG），重新掃商品共用條碼。',true);return;}
  busy=true;render();msg('辨識商品中…');
  try{const r=await w.stage7Rpc('backoffice_store_scan',{p_code:code});
   if(!authorized()||actor!==user())return;
@@ -125,11 +146,14 @@ async function find(){
 function addSerial(generated=false){
  if(busy||pending||!active||!direct||(!product&&!newItem))return;
  if(identity==='generated'&&generated!==true)return;
- const sn=generated?'DK-'+Array.from(w.crypto.getRandomValues(new Uint8Array(10)), b=>b.toString(16).padStart(2,'0')).join('').toUpperCase():el('receiptSerial').value.trim();
+ const parsed=generated?{kind:'plain',code:'DK-'+Array.from(w.crypto.getRandomValues(new Uint8Array(10)), b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}:parse(el('receiptSerial').value);
+ const sn=parsed.serial||parsed.code||'',part=norm(parsed.part);
+ if(part&&batchPart&&part!==batchPart){msg('P/N 與本批商品不符（'+batchPart+'），請分開登記。',true);return;}
  if(!ascii(sn)){msg('序號格式不正確；請切換 ENG 後重掃。',true);return;}
  if(norm(sn)===barcode||norm(sn)===norm(product?.sku)){msg('這是商品共用條碼；請掃側邊個別 S/N。',true);return;}
  if(serials.some(s=>norm(s)===norm(sn))){msg('此序號已加入，不會重複計入。',true);el('receiptSerial').value='';focus();return;}
  if(serials.length>=(identity==='generated'?100:1000)){msg(identity==='generated'?'每批最多產生 100 張貼紙。':'每批最多 1000 件。',true);return;}
+ if(part&&!batchPart){const selected=product||newItem;if(!w.confirm('掃出 P/N：'+part+'；請核對實物是否與「'+selected.name+'」完全相符。'))return;batchPart=part;}
  serials.push(sn);el('receiptSerial').value='';resetConfirm();render();msg('已加入 '+sn+'；尚未儲存。');focus();
 }
 async function submit(){
@@ -174,8 +198,8 @@ el('storeReceiptDirect').addEventListener('click',()=>{if(busy||pending||(direct
 el('storeReceiptBackfill').addEventListener('click',()=>{if(busy||pending||backfill||!beforeLeave())return;direct=true;backfill=true;applyMode();render();});
 el('storeReceiptPurchase').addEventListener('click',()=>{if(!direct||!beforeLeave())return;direct=false;backfill=false;applyMode();});
 el('receiptFind').addEventListener('click',find);enter('receiptBarcode',find);
-el('receiptRenameEnabled').addEventListener('change',()=>{resetConfirm();render();});el('receiptRenameName').addEventListener('input',()=>{resetConfirm();render();});el('receiptSearch').addEventListener('input',choices);el('receiptUseNew').addEventListener('click',()=>{if(busy||pending||backfill||(!barcode&&!serialOnly())||product||newItem||!authorized())return;const name=el('receiptName').value.trim(),category=el('receiptCategory').value,price=el('receiptPrice').value;if(!name||!category||(price&&(!Number.isSafeInteger(Number(price))||Number(price)<=0))){msg('請填商品名稱、分類及有效售價（可留空）。',true);return;}newItem={name,category,...(serialOnly()?{condition:el('receiptCondition').value}:{}),price_list:price||null,brand:el('receiptBrand').value.trim(),model:el('receiptModel').value.trim(),spec:el('receiptSpec').value.trim()};render();msg('尚未建檔；確認入庫時才正式建立。');focus();});
-el('receiptIdentity').addEventListener('change',()=>{const next=el('receiptIdentity').value;if(busy||pending||hasDraft()&&!w.confirm('切換識別方式會清空尚未儲存的本批資料，確定？')){el('receiptIdentity').value=identity;return;}identity=next;reset();choices();msg(serialOnly()?'先搜尋並選取正確庫存品項，再登記每件序號。':'請掃商品共用條碼。');focus();});
+el('receiptRenameEnabled').addEventListener('change',()=>{resetConfirm();render();});el('receiptRenameName').addEventListener('input',()=>{resetConfirm();render();});el('receiptSearch').addEventListener('input',choices);el('receiptUseNew').addEventListener('click',()=>{if(busy||pending||backfill||(!barcode&&!serialOnly())||product||newItem||!authorized())return;const name=el('receiptName').value.trim(),category=el('receiptCategory').value,price=el('receiptPrice').value;if(!name||!category||(price&&(!Number.isSafeInteger(Number(price))||Number(price)<=0))){msg('請填商品名稱、分類及有效售價（可留空）。',true);return;}if(stagedSerial&&batchPart&&!w.confirm('請核對新商品資料與原廠 P/N '+batchPart+' 相符。'))return;newItem={name,category,...(serialOnly()?{condition:el('receiptCondition').value}:{}),price_list:price||null,brand:el('receiptBrand').value.trim(),model:el('receiptModel').value.trim()||batchPart,spec:el('receiptSpec').value.trim()};acceptStaged();render();msg('尚未建檔；確認入庫時才正式建立。');focus();});
+el('receiptIdentity').addEventListener('change',()=>{const next=el('receiptIdentity').value;if(busy||pending||hasDraft()&&!w.confirm('切換識別方式會清空尚未儲存的本批資料，確定？')){el('receiptIdentity').value=identity;return;}identity=next;reset();choices();msg(serialOnly()?'可先掃複合條碼，或搜尋並選取正確庫存品項。':'請掃商品共用條碼。');focus();});
 el('receiptGenerate').addEventListener('click',()=>addSerial(true));
 el('receiptPrintSaved').addEventListener('click',()=>{if(savedLabels.length&&authorized()&&!busy&&!pending){if(!w.DKScanner?.printLabels){msg('列印功能尚未載入，請稍後再試。',true);return;}w.DKScanner.printLabels(savedLabels);}});
 el('receiptAddSerial').addEventListener('click',()=>addSerial());enter('receiptSerial',()=>addSerial());

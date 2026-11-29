@@ -7,7 +7,7 @@ let refRequest=null;
 const cache=new Map();
 async function lookup(code,{part=false}={}){
  code=norm(code);
- if(!refRequest)refRequest=w.fetch('./data/product-barcode-reference.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null);
+ if(!refRequest)refRequest=w.fetch('./data/product-barcode-reference.json?v=2').then(r=>r.ok?r.json():null).catch(()=>null);
  const refs=await refRequest;
  const known=(refs?.products||[]).filter(x=>x.codes?.some(c=>same(c,code)));
  if(known.length)return {status:'ok',candidates:known.map(x=>({...x,source:'已核對商品資料'}))};

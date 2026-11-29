@@ -57,7 +57,7 @@ test('serial-only and generated modes select stock without EAN, confirm before w
  const confirm=()=>{el('receiptConfirmed').checked=true;el('receiptConfirmed').dispatchEvent(new w.Event('change'));el('receiptSubmit').click();};
  try{
   el('storeOpen').click();el('storeModes').querySelector('[data-mode=receive]').click();el('storeReceiptBackfill').click();
-  change('receiptIdentity','serial');assert.equal(el('receiptBarcodeFields').hidden,true);select();
+  change('receiptIdentity','serial');assert.equal(el('receiptBarcodeFields').hidden,false);select();assert.equal(el('receiptBarcodeFields').hidden,true);
   assert.equal(d.activeElement.id,'receiptSerial');assert.equal(el('receiptSubmit').disabled,true);
   el('receiptSerial').value='ORIGINAL-SN';el('receiptAddSerial').click();assert.equal(calls.length,0);confirm();await tick();
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0].args)),{p_item_id:'GPU',p_barcode:null,p_serials:['ORIGINAL-SN']});
