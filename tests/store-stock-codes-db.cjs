@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 test('backfill codes onto existing stock without inventory/financial movement; exact cap and repeat; direct receipt metadata', {timeout:60000}, async()=>{
  const db=await open(),uid='33333333-3333-4333-8333-333333333333',staff='44444444-4444-4444-8444-444444444444';
  try{
- for(const f of ['20261107001254_assembled_system_inventory.sql','20261129110000_store_scanner_workspace.sql','20261129160000_store_direct_receipt.sql','20261129174500_store_existing_stock_codes.sql','20261129174500_store_existing_stock_codes.sql','20261129180000_store_stock_name_backfill.sql','20261129180000_store_stock_name_backfill.sql'])await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
+ for(const f of ['20261107001254_assembled_system_inventory.sql','20261129110000_store_scanner_workspace.sql','20261129160000_store_direct_receipt.sql','20261129174500_store_existing_stock_codes.sql','20261129174500_store_existing_stock_codes.sql','20261129180000_store_stock_name_backfill.sql','20261129180000_store_stock_name_backfill.sql','20261129183000_store_serial_only.sql','20261129183000_store_serial_only.sql'])await db.exec(fs.readFileSync('supabase/migrations/'+f,'utf8'));
  await db.exec(`insert into auth.users(id) values('${uid}'),('${staff}');insert into profiles(id,username,role,enabled) values('${uid}','backfill-admin','admin',true),('${staff}','backfill-staff','staff',true);insert into inventory_inbound_settings(id,tracking_start_date) values('default','2026-01-01') on conflict do nothing;
  insert into inventory_items(id,sku,name,category,condition,status,qty_on_hand,price_list) values('SSD','SSD-SKU','Old SSD','硬碟','NEW','READY',2,2000),('OTHER','OTHER-SKU','Other SSD','硬碟','NEW','READY',1,2000);
  insert into inventory_costs(item_id,cost_unit) values('SSD',1000),('OTHER',900);insert into inventory_serials(serial_no,item_id,status) values('EXIST','SSD','in_stock'),('OTHER-SN','OTHER','in_stock');`);
@@ -30,7 +30,23 @@ test('backfill codes onto existing stock without inventory/financial movement; e
  assert.equal((await db.query("select received_at from inventory_serials where serial_no='NEW-SN'")).rows[0].received_at,null);
  await role(uid);const receipt=await rpc('backoffice_store_direct_receipt',['11111111-1111-4111-8111-111111111111',JSON.stringify({barcode:'EAN2',new_item:{name:'New example SSD',category:'硬碟',brand:'EXAMPLE',model:'PN-123',spec:'512GB',price_list:2000},serials:['NEW-GPU'],unit_cost:1000,funding_owner:'hala',confirmed:true})]);
  await db.exec('reset role');const item=(await db.query('select brand,model,spec from inventory_items where id=$1',[receipt.item_id])).rows[0];assert.deepEqual(item,{brand:'EXAMPLE',model:'PN-123',spec:'512GB'});
- await role(staff);await assert.rejects(()=>rename('SSD','EAN1',[],'Complete SSD 512GB','Unauthorized'),/管理員/);await assert.rejects(()=>fill('SSD','EAN1',[]),/管理員/);
+ await role(uid);
+ await assert.rejects(()=>fill('SSD',null,[]),/至少/);
+ assert.equal((await fill('SSD',null,['EXIST','NEW-SN'])).already,2);
+ await assert.rejects(()=>fill('SSD',null,['EXTRA-SN']),/超過/);
+ await assert.rejects(()=>fill('SSD',null,['OTHER-SN']),/其他品項/);
+ await assert.rejects(()=>fill('SSD',null,['EAN1']),/共用條碼/);
+ const used={barcode:null,identity_mode:'serial_only',item_id:null,new_item:{name:'Used GPU',category:'顯示卡',condition:'USED',price_list:5000},serials:['USED-SN','DK-00112233445566778899'],unit_cost:3000,funding_owner:'hala',confirmed:true};
+ const usedReq=(id,p)=>rpc('backoffice_store_direct_receipt',[id,JSON.stringify(p)]);
+ const ur=await usedReq('22222222-2222-4222-8222-222222222222',used);
+ assert.equal(Number(ur.qty),2);assert.equal((await usedReq('22222222-2222-4222-8222-222222222222',used)).idempotent,true);
+ assert.equal((await rpc('backoffice_store_scan',['USED-SN'])).item_id,ur.item_id);
+ assert.equal((await rpc('backoffice_store_scan',['DK-00112233445566778899'])).kind,'serial');
+ await assert.rejects(()=>usedReq('55555555-5555-4555-8555-555555555555',{...used,item_id:ur.item_id,new_item:null}),/已登記/);
+ await db.exec('reset role');
+ assert.equal((await db.query('select condition from inventory_items where id=$1',[ur.item_id])).rows[0].condition,'USED');
+ assert.equal(Number((await db.query('select count(*) n from store_product_barcodes where item_id=$1',[ur.item_id])).rows[0].n),0);
+ await role(staff);await assert.rejects(()=>fill('SSD',null,['STAFF-SN']),/管理員/);await assert.rejects(()=>rename('SSD','EAN1',[],'Complete SSD 512GB','Unauthorized'),/管理員/);await assert.rejects(()=>fill('SSD','EAN1',[]),/管理員/);
  await db.exec("reset role;set role anon;set request.jwt.claim.sub=''");await assert.rejects(()=>fill('SSD','EAN1',[]),/permission denied/);
  }finally{await db.close();}
 });

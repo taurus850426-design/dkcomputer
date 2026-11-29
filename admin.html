@@ -86,12 +86,13 @@
               <button id="storePurchaseList" type="button" class="btn btn-ghost" hidden data-admin-only>開啟叫貨單清單</button>
               <section id="storeDirectReceipt" data-admin-only hidden>
                 <p id="receiptHelp" class="form-hint">只用於尚未登記的實際新到貨。已有叫貨單請使用叫貨單入庫；既有庫存請選「既有庫存補登」。</p>
-                <label for="receiptBarcode"><strong>1. 掃商品共用條碼（EAN／UPC／P/N）</strong></label>
-                <div class="store-scan-row"><input id="receiptBarcode" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="例如盒背 EAN" /><button id="receiptFind" type="button" class="btn btn-primary">辨識商品</button><button id="receiptRescan" type="button" class="btn btn-ghost" hidden>重掃商品</button></div>
+                <label for="receiptIdentity">商品識別方式</label><select id="receiptIdentity"><option value="barcode">原廠商品條碼（EAN／UPC／P/N）</option><option value="serial">僅有 S/N（無外盒）</option><option value="generated">無條碼，產生 DK 專屬序號</option></select>
+                <div id="receiptBarcodeFields"><label for="receiptBarcode"><strong>1. 掃商品共用條碼（EAN／UPC／P/N）</strong></label>
+                <div class="store-scan-row"><input id="receiptBarcode" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="例如盒背 EAN" /><button id="receiptFind" type="button" class="btn btn-primary">辨識商品</button><button id="receiptRescan" type="button" class="btn btn-ghost" hidden>重掃商品</button></div></div>
                 <div id="receiptProduct" aria-live="polite"></div>
                 <div id="receiptLookup" hidden></div><div id="receiptUnknown" hidden>
                   <label for="receiptSearch">搜尋既有庫存（包括已售完品項）</label><input id="receiptSearch" type="search" autocomplete="off" placeholder="品牌、型號、容量或 SKU" /><p id="receiptChoiceHint" class="form-hint" aria-live="polite"></p><div id="receiptChoices"></div>
-                  <details id="receiptNew"><summary>找不到既有品項？建立全新品項</summary><div class="store-fields"><label>商品名稱<input id="receiptName" maxlength="160" /></label><label>品牌<input id="receiptBrand" maxlength="80" /></label><label>原廠型號／料號<input id="receiptModel" maxlength="100" /></label><label>完整規格<input id="receiptSpec" maxlength="300" /></label><label>分類<select id="receiptCategory"></select></label><label>建議售價（選填）<input id="receiptPrice" type="number" min="1" step="1" placeholder="未填不可快速結帳" /></label></div><button id="receiptUseNew" type="button" class="btn btn-ghost">使用此新商品資料</button></details>
+                  <details id="receiptNew"><summary id="receiptNewSummary">找不到既有品項？建立全新品項</summary><div class="store-fields"><label>商品名稱<input id="receiptName" maxlength="160" /></label><label>品牌<input id="receiptBrand" maxlength="80" /></label><label>原廠型號／料號<input id="receiptModel" maxlength="100" /></label><label>完整規格<input id="receiptSpec" maxlength="300" /></label><label>分類<select id="receiptCategory"></select></label><label id="receiptConditionField" hidden>商品品相<select id="receiptCondition"><option value="USED">中古</option><option value="NEW">全新</option><option value="REFURB">整新</option></select></label><label>建議售價（選填）<input id="receiptPrice" type="number" min="1" step="1" placeholder="未填不可快速結帳" /></label></div><button id="receiptUseNew" type="button" class="btn btn-ghost">使用此新商品資料</button></details>
                 </div>
                 <div id="receiptDetails" hidden>
                   <div id="receiptRename" class="store-result-card" hidden>
@@ -101,14 +102,14 @@
                     <label class="store-confirm"><input id="receiptRenameEnabled" type="checkbox" /> 一併更新原庫存名稱（數量、成本、售價及出資方不變）</label>
                   </div>
                   <label for="receiptSerial"><strong id="receiptSerialLabel">2. 逐件掃描側邊 S/N（個別序號）</strong></label>
-                  <div class="store-scan-row"><input id="receiptSerial" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="每盒掃一次，按 Enter 加入" /><button id="receiptAddSerial" type="button" class="btn btn-primary">加入序號</button></div>
-                  <div id="receiptSerials" class="store-receipt-serials"></div>
+                  <div id="receiptSerialFields" class="store-scan-row"><input id="receiptSerial" lang="en" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="120" placeholder="每盒掃一次，按 Enter 加入" /><button id="receiptAddSerial" type="button" class="btn btn-primary">加入序號</button></div>
+                  <div id="receiptGenerateFields" hidden><button id="receiptGenerate" type="button" class="btn btn-primary">產生一件 DK 序號</button><p class="form-hint">每件實物按一次；確認儲存成功後列印貼紙。</p></div><div id="receiptSerials" class="store-receipt-serials"></div>
                   <div id="receiptCostFields" class="store-fields"><label>本批單件成本<input id="receiptCost" type="number" min="0.01" step=".01" /></label><label>出資方<select id="receiptFunding"><option value="hala">HALA</option><option value="boss">BOSS</option></select></label><label>備註／廠商（選填）<input id="receiptNote" maxlength="160" /></label></div>
                   <p id="receiptTotal" class="store-result-card" aria-live="polite">0 件</p>
                   <label class="store-confirm"><input id="receiptConfirmed" type="checkbox" /> <span id="receiptConfirmText">已核對數量、成本、出資方，確認本批尚未入庫</span></label>
                   <div class="actions"><button id="receiptSubmit" class="btn btn-primary" type="button" disabled>確認入庫</button><button id="receiptReset" class="btn btn-ghost" type="button">清空／換商品</button></div>
                 </div>
-                <p id="receiptStatus" class="store-message" role="status" aria-live="polite"></p>
+                <button id="receiptPrintSaved" type="button" class="btn btn-ghost" hidden>列印上次已儲存的 DK 條碼</button><p id="receiptStatus" class="store-message" role="status" aria-live="polite"></p>
               </section>
             </section>
             <section id="storeCart" class="store-cart">
@@ -3943,7 +3944,7 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-barcode-lookup.js?v=1"></script><script src="./admin-store-receipt.js?v=3"></script><script src="./admin-store-workspace.js?v=4"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129store1"></script><script src="./admin-barcode-lookup.js?v=1"></script><script src="./admin-store-receipt.js?v=4"></script><script src="./admin-store-workspace.js?v=5"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script>
