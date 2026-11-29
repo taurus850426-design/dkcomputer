@@ -56,6 +56,18 @@ test('store workspace desktop/mobile, six task entry points, no overflow and sca
    for(const f of ['styles.css','admin-wide.css','admin-theme.css','admin-store-workspace.css'])await page.addStyleTag({content:fs.readFileSync(f,'utf8')});
    await page.evaluate(p=>{document.getElementById('panel').hidden=false;window.DK={isAdminAuthed:()=>true,canPermission:()=>true,getCurrentAdminUser:()=>({userId:'u'}),getItems:()=>[]};window.stage7IsAdminRole=()=>true;window.stage7Rpc=async()=>({ok:true,data:p});},product);
    await page.addScriptTag({content:fs.readFileSync('admin-store-workspace.js','utf8')});
+   assert.equal(await page.locator('#storeOpen').evaluate(e=>e.closest('#storeMainEntry,#storeSidebarEntry').id),width>=1100?'storeSidebarEntry':'storeMainEntry');
+   assert.equal(await page.locator('#storeOpen').count(),1);
+   if(width>=1100){
+    const nav=await page.locator('nav.admin-nav').boundingBox(),entry=await page.locator('#storeOpen').boundingBox();
+    assert.ok(entry.x>=nav.x&&entry.x+entry.width<=nav.x+nav.width+1);
+    assert.ok(entry.y>=nav.y);
+    await page.setViewportSize({width:1099,height:844});
+    await page.waitForFunction(()=>document.querySelector('#storeMainEntry #storeOpen'));
+    await page.setViewportSize({width:1100,height:844});
+    await page.waitForFunction(()=>document.querySelector('#storeSidebarEntry #storeOpen'));
+    await page.setViewportSize({width,height:844});
+   }
    await page.locator('#storeOpen').click();assert.equal(await page.locator('#storeModes button').count(),6);
    await page.locator('#storeCode').fill('SSD');await page.locator('#storeCode').press('Enter');
    await page.waitForFunction(()=>document.getElementById('storeCount').textContent==='1 件');

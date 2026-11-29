@@ -1,4 +1,11 @@
 .store-entry {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;}
+#storeMainEntry:empty,.store-sidebar-slot,.store-sidebar-slot:empty {display:none;}
+@media screen and (min-width:1100px){
+ .store-sidebar-slot:not(:empty){display:block;}
+ .store-sidebar-slot .store-entry{display:block;margin:0 0 10px;}
+ .store-sidebar-slot #storeOpen{width:100%;min-height:44px;white-space:normal;}
+ .store-sidebar-slot .store-entry .muted{display:none;}
+}
 .store-workspace {box-sizing:border-box;width:min(1100px,calc(100% - 24px));max-width:1100px;max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line,#d1d5db);border-radius:14px;background:var(--surface,#fff);color:var(--text,#172033);padding:20px;}
 .store-workspace::backdrop {background:rgba(16,24,40,.6);}
 .store-header {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px;}

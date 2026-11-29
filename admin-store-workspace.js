@@ -22,6 +22,11 @@ function addScan(cart,product){
 function totals(cart,discount){const subtotal=cart.reduce((sum,x)=>sum+x.qty*x.unit_price,0),disc=Number(discount);return {subtotal,due:subtotal-disc,valid:cart.length>0&&integer(subtotal)&&subtotal<=100000000&&integer(disc)&&disc>=0&&subtotal-disc>0};}
 function bind(w){
  const d=w.document,el=id=>d.getElementById(id),dialog=el('storeWorkspace');if(!dialog)return;
+ const entry=el('storeOpen')?.closest('.store-entry'),mainSlot=el('storeMainEntry'),sidebarSlot=el('storeSidebarEntry'),desktop=w.matchMedia?.('screen and (min-width: 1100px)');
+ if(entry&&mainSlot&&sidebarSlot){
+  const placeEntry=()=>{const target=desktop?.matches?sidebarSlot:mainSlot;if(entry.parentElement!==target)target.append(entry);};
+  placeEntry();desktop?.addEventListener?.('change',placeEntry);
+ }
  const auth=()=>w.DK?.isAdminAuthed?.()===true&&w.DK?.canPermission?.('orders')===true;
  const isAdmin=()=>auth()&&w.stage7IsAdminRole?.()===true;
  const rpc=(name,args)=>w.stage7Rpc(name,args);
