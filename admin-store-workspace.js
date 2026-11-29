@@ -99,12 +99,13 @@ function bind(w){
   if(pending)status('上一筆結帳結果待確認，請重試／核對原結帳；不會新增第二筆。',true);
   renderCart();focus();
  }
- async function productScan(code,asProduct=false){
+ async function productScan(code,asProduct=false,serialScan=false){
   const r=await rpc('backoffice_store_scan',{p_code:code});
   if(!r?.ok){status(r?.error||'條碼查詢失敗',true);return;}
   const p=r.data;if(!p||!['product','serial'].includes(p.kind)){
-   unknownCode=p?.kind==='unknown'?code:'';status(p?.message||'找不到條碼',true);renderSearch();if(unknownCode)suggest(unknownCode);return;
+   unknownCode=!serialScan&&p?.kind==='unknown'?code:'';status(serialScan?'找不到已登記的個別 S/N，請先到既有庫存補登。':p?.message||'找不到條碼',true);renderSearch();if(unknownCode)suggest(unknownCode);return;
   }
+  if(serialScan&&p.kind!=='serial'){status('掃到共用商品條碼，請核對個別 S/N。',true);return;}
   unknownCode='';result().replaceChildren();
   const card=text('div','','store-result-card');card.append(text('strong',p.name),text('div','SKU：'+(p.sku||'—')+'｜庫存：'+p.qty+'｜售價：'+money(p.price||0)));
   if(p.kind==='serial')card.append(text('div','S/N：'+p.serial_no+'｜'+({in_stock:'在庫',reserved:'已預留',sold:'已售出',returned:'已退貨',assembled:'已組裝',void:'停用'}[p.serial_status]||'待核對')));
@@ -118,10 +119,10 @@ function bind(w){
   if(!order){await w.DK.fetchV2DataFromSupabase?.();order=(w.DK.getOrders?.()||[]).find(o=>norm(o.order_no)===norm(code));}
   return order;
  }
- async function handle(code,token){
+ async function handle(code,token,serialScan=false){
   if(!dialog.open||token!==generation||!auth()||owner!==user())return;
   result().replaceChildren();clearLookup();unknownCode='';renderSearch();status('辨識中…');
-  if(['checkout','product'].includes(mode)){await productScan(code);return;}
+  if(['checkout','product'].includes(mode)){await productScan(code,false,serialScan);return;}
   if(mode==='receive'){
    const find=()=> (w.DK.loadPurchaseOrdersRaw?.(false)||[]).find(o=>norm(o.orderNo||o.order_no)===norm(code)||norm(o.id)===norm(code));
    let po=find();if(!po){await w.DK.pullPurchaseOrdersFromCloud?.();po=find();}
@@ -145,11 +146,13 @@ function bind(w){
   }
  }
  function enqueue(raw){
-  const code=String(raw||'').trim();if(!code||pending||working||!auth()||!dialog.open)return;
+  const original=String(raw||'').trim();if(!original||pending||working||!auth()||!dialog.open)return;
+  const parsed=['checkout','product','aftersale'].includes(mode)?w.DKStoreScanCode?.parse(original):null;
+  const serialScan=parsed?.kind==='serial';const code=serialScan?parsed.serial:parsed?.kind==='invalid'?'':original;
   if(!/^[!-~]+$/.test(code)){status('條碼有非英文／數字字元；請按 Win + 空白鍵切換 ENG 後重掃。',true);return;}
   if(code.length>120){status('條碼長度超過限制',true);return;}
   el('storeCode').value='';const token=generation;queued++;lockControls();
-  queue=queue.then(()=>handle(code,token)).catch(()=>status('辨識失敗，請確認連線後重試。',true)).finally(()=>{queued--;lockControls();focus();});
+  queue=queue.then(()=>handle(code,token,serialScan)).catch(()=>status('辨識失敗，請確認連線後重試。',true)).finally(()=>{queued--;lockControls();focus();});
  }
  function renderSearch(){
   const host=el('storeSearchResults');host.replaceChildren();
