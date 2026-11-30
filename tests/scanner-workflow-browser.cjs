@@ -14,6 +14,7 @@ test('scanner browser: desktop/mobile layout, Enter safety, local printable barc
   await page.locator('#dkScanCode').fill('SN-001');await page.locator('#dkScanCode').press('Enter');assert.equal(await page.evaluate(()=>calls.length),1);
   await page.locator('#dkScanBind').click();assert.equal(await page.evaluate(()=>calls[1][0]),'bind');
   await page.locator('#dkScanGenerateSerial').click();const serial=await page.locator('#poReceiveSerials').inputValue();assert.match(serial,/^DK-[A-F0-9]{20}$/);assert.equal(await page.evaluate(()=>calls.length),2);
+  await page.locator('#dkAutoTest').click();await page.locator('#dkAutoCode').pressSequentially('TEST123',{delay:3});assert.match(await page.locator('#dkAutoReceived').textContent(),/TEST123/);await page.locator('#dkAutoCode').press('Tab');assert.match(await page.locator('#dkAutoFeedback').textContent(),/測試成功.*TEST123/);assert.equal(await page.evaluate(()=>calls.length),2);await page.locator('#dkAutoStop').click();
   await page.evaluate(()=>{window.printed=[];const old=document.body.append.bind(document.body);document.body.append=(frame)=>{old(frame);if(frame.tagName==='IFRAME'){frame.contentWindow.print=()=>printed.push(frame.contentDocument.body.innerHTML);frame.contentWindow.focus=()=>{};}};});
   await page.locator('#dkScanPrintOrder').click();assert.match(await page.evaluate(()=>printed[0]),/DK-20261107-001/);assert.match(await page.evaluate(()=>printed[0]),/<svg/);
   assert.deepEqual(errors,[]);

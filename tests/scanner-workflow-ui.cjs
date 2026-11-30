@@ -24,3 +24,20 @@ test('explicit continuous mode parses composite serial, updates progress, handle
  el('dkAutoStart').click();guard=false;scan('THREE');await flush();assert.equal(calls.length,4);assert.match(el('dkAutoFeedback').textContent,/儲存/);
  }finally{w.close();}
 });
+test('diagnostic scan receives text, supports Tab, never writes in test mode, and displays pending status',async()=>{
+ const s=setup(),{w,el}=s;let calls=0,resolve;
+ w.eval(read('store-scan-code.js'));w.stage7Rpc=()=>{calls++;return new Promise(r=>resolve=r);};
+ const field=el('dkAutoCode');
+ const enter=(key='Enter')=>field.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+ try{
+ w.DKScanner.open({id:'o',status:'confirmed'},[{line_key:'cpu',item_id:'i',name:'CPU',qty:1}]);await flush();
+ el('dkAutoTest').click();assert.match(el('dkAutoReceived').textContent,/尚未收到/);
+ el('dkAutoSubmit').click();assert.match(el('dkAutoFeedback').textContent,/沒有收到/);
+ field.value='SN:ABC123 PN:MODEL123';field.dispatchEvent(new w.Event('input',{bubbles:true}));assert.match(el('dkAutoReceived').textContent,/收到文字.*ABC123/);assert.equal(calls,0);
+ enter('Tab');assert.match(el('dkAutoFeedback').textContent,/測試成功.*ABC123.*未登記/);assert.equal(calls,0);
+ el('dkAutoStop').click();el('dkAutoStart').click();field.value='SN-NEW';field.dispatchEvent(new w.Event('input',{bubbles:true}));enter();
+ assert.equal(calls,1);assert.match(el('dkAutoFeedback').textContent,/正在核對 SN-NEW/);assert.match(el('dkAutoReceived').textContent,/SN-NEW/);
+ resolve({ok:true,data:{outcome:'bound',serial:'SN-NEW',state:{lines:[],enabled:true}}});await flush();assert.match(el('dkAutoFeedback').textContent,/已登記/);
+ enter();assert.match(el('dkAutoFeedback').textContent,/已登記/);assert.equal(calls,1);
+ }finally{w.close();}
+});
