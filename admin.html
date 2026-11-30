@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
-    <link rel="stylesheet" href="./admin-store-workspace.css?v=6" />
+    <link rel="stylesheet" href="./admin-store-workspace.css?v=7" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet" />
   <style>
 .order-search-category { display: inline-block; margin-inline-end: .45em; padding: .1em .45em; border-radius: .35em; background: #e0e7ff; color: #312e81; font-size: .85em; white-space: nowrap; }
@@ -615,9 +615,9 @@
                     <div id="dkAutoScan" class="store-result-card" hidden>
                       <div class="store-assembly-heading"><strong id="dkAutoOrder"></strong><label><input type="checkbox" id="dkAutoSound" checked /> 提示音</label></div>
                       <p id="dkAutoProgressText" role="status" aria-live="polite">讀取組裝進度…</p><progress id="dkAutoProgress" value="0" max="1" style="width:100%"></progress>
-                      <div class="actions" style="flex-wrap:wrap"><button id="dkAutoStart" type="button" class="btn btn-primary">開始連續掃碼</button><button id="dkAutoStop" type="button" class="btn btn-ghost" hidden>暫停連續掃碼</button></div>
-                      <div id="dkAutoInputRow" hidden><label for="dkAutoCode">掃描個別 S/N 或 S/N＋P/N</label><div class="store-scan-row"><input id="dkAutoCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" /><button id="dkAutoSubmit" type="button" class="btn btn-primary">辨識並登記</button></div><button type="button" class="btn btn-ghost btn-sm" data-camera-target="dkAutoCode">用手機相機掃序號</button><p class="form-hint">開啟後，掃描槍 Enter 會自動登記符合訂單的序號。錯誤會暫停，請核對後再繼續。</p></div>
-                      <p id="dkAutoFeedback" role="status" aria-live="polite"></p>
+                      <div class="actions" style="flex-wrap:wrap"><button id="dkAutoStart" type="button" class="btn btn-primary">開始連續掃碼</button><button id="dkAutoTest" type="button" class="btn btn-ghost">測試掃描槍（不登記）</button><button id="dkAutoStop" type="button" class="btn btn-ghost" hidden>暫停連續掃碼</button></div>
+                      <div id="dkAutoInputRow" hidden><label for="dkAutoCode">掃描個別 S/N 或 S/N＋P/N</label><div class="store-scan-row"><input id="dkAutoCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="請在此掃描或輸入序號" /><button id="dkAutoSubmit" type="button" class="btn btn-primary">辨識並登記</button></div><button type="button" class="btn btn-ghost btn-sm" data-camera-target="dkAutoCode">用手機相機掃序號</button><button id="dkAutoRefocus" type="button" class="btn btn-ghost btn-sm">重新定位掃描欄</button><p id="dkAutoFocus" class="form-hint"></p><p class="form-hint">掃描槍 Enter／Tab 可自動登記；若只收到文字沒有結束鍵，請按「辨識並登記」。測試模式不會寫入資料。</p></div>
+                      <p id="dkAutoReceived" class="form-hint" aria-live="polite"></p><p id="dkAutoFeedback" role="status" aria-live="polite"></p>
                     </div>
                     <ul id="dkScanResults" aria-label="各品項組裝核對進度"></ul><div class="field"><label for="dkScanLine">本次要裝的零件</label><select id="dkScanLine"></select></div>
                     <div class="field"><label for="dkScanCode">零件序號／出貨訂單編號</label><input id="dkScanCode" autocomplete="off" /></div>
@@ -3961,7 +3961,7 @@
     <script src="./admin-order-payment.js?v=20261029closingdeposit1"></script>
     <script src="./assets/vendor/JsBarcode.code128.min.js"></script>
     <script src="./camera-scan.js?v=20261107camera1"></script>
-    <script src="./scanner-workflow.js?v=20261130auto1"></script>
+    <script src="./scanner-workflow.js?v=20261130auto2"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
     <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261130auto1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>

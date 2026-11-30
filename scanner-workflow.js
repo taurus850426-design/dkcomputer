@@ -1,9 +1,11 @@
 (function () {
   'use strict';
   const el = id => document.getElementById(id);
-  let order = null, generation = 0, busy = false, auto=false, autoBusy=false, queue=[], state=null, savedLines=[], canScan=()=>true, audio=null;
+  let order = null, generation = 0, busy = false, auto=false, testOnly=false, autoBusy=false, queue=[], state=null, savedLines=[], canScan=()=>true, audio=null,lastAccepted=0;
   const validOrder=()=>!!order?.id&&['confirmed','pending','paid'].includes(order.status)&&canScan();
   const feedback=(msg,kind='info')=>{const node=el('dkAutoFeedback');if(node){node.textContent=msg;node.dataset.kind=kind;}};
+  const received=msg=>{const node=el('dkAutoReceived');if(node)node.textContent=msg;};
+  function focusHint(){if(el('dkAutoFocus'))el('dkAutoFocus').textContent=document.activeElement===el('dkAutoCode')?'掃描欄已就緒：請掃描條碼。':'掃描欄未聚焦：請點「重新定位掃描欄」後掃描。';}
   function tone(ok){
     if(!el('dkAutoSound')?.checked||!audio)return;
     try{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='sine';o.frequency.setValueAtTime(ok?880:260,t);g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.2);}catch(_){}
@@ -11,27 +13,31 @@
   function syncAuto(){
     if(!el('dkAutoScan'))return;
     el('dkAutoStart').hidden=auto;el('dkAutoStart').disabled=busy||autoBusy||!state||!validOrder();
-    el('dkAutoStop').hidden=!auto;el('dkAutoInputRow').hidden=!auto;
+    el('dkAutoTest').hidden=auto;el('dkAutoTest').disabled=busy||autoBusy||!state||!order?.id;el('dkAutoStop').hidden=!auto;el('dkAutoInputRow').hidden=!auto;el('dkAutoSubmit').textContent=testOnly?'測試辨識（不登記）':'辨識並登記';
   }
-  function stopAuto(){const discarded=queue.length;auto=false;queue=[];syncAuto();return discarded;}
+  function stopAuto(){const discarded=queue.length;auto=false;testOnly=false;queue=[];syncAuto();return discarded;}
   function failAuto(msg){const n=stopAuto();feedback(msg+'；已暫停，請核對後重新開始。'+(n?' 未送出的 '+n+' 筆請重掃。':''),'error');tone(false);}
-  function startAuto(){
-    if(busy||autoBusy||!state||!validOrder())return;
+  function startAuto(test=false){
+    if(busy||autoBusy||!state||(!test&&!validOrder())||!order?.id)return;
+    testOnly=test===true;lastAccepted=0;
     try{const Audio=window.AudioContext||window.webkitAudioContext;if(Audio&&el('dkAutoSound').checked){audio??=new Audio();audio.resume()?.catch(()=>{});}}catch(_){}
-    auto=true;syncAuto();feedback('已開始連續掃碼，請掃實際裝入的零件。');el('dkAutoCode').value='';el('dkAutoCode').focus();
+    auto=true;syncAuto();feedback(testOnly?'測試模式：只顯示掃描結果，不寫入資料。':'已開始連續掃碼，請掃實際裝入的零件。');received('尚未收到條碼。');el('dkAutoCode').value='';el('dkAutoCode').focus();focusHint();
   }
-  function enqueueAuto(){
-    if(!auto||!validOrder()){if(auto)failAuto('訂單已修改或關閉，請先儲存');return;}
-    const raw=el('dkAutoCode').value.trim();if(!raw)return;
+  function enqueueAuto(explicit=false){
+    if(!auto||(!testOnly&&!validOrder())){if(auto)failAuto('訂單已修改或關閉，請先儲存');return;}
+    const raw=el('dkAutoCode').value.trim();if(!raw){if(!autoBusy&&!queue.length&&(explicit||Date.now()-lastAccepted>800)){received('尚未收到條碼。');feedback('沒有收到掃描內容。請確認掃描槍連線及英文輸入法，再重掃。','warning');}return;}
+    lastAccepted=Date.now();received('收到原始條碼：'+raw);
+
     const parsed=window.DKStoreScanCode?.parse(raw)||{kind:'plain',code:raw};
     const serial=parsed.serial||parsed.code||'';
-    if(parsed.kind==='invalid'||! /^[!-~]{1,120}$/.test(serial)){failAuto('無法辨識個別序號，請切換英文輸入法或核對原廠標籤');return;}
+    if(parsed.kind==='invalid'||! /^[!-~]{1,120}$/.test(serial)){if(testOnly){feedback('收到資料，但格式無法辨識為 S/N；請核對英文輸入法及標籤。','warning');el('dkAutoCode').value='';el('dkAutoCode').focus();return;}failAuto('無法辨識個別序號，請切換英文輸入法或核對原廠標籤');return;}
+    if(testOnly){feedback('✓ 測試成功｜S/N：'+serial+(parsed.part?'｜P/N：'+parsed.part:'')+'｜未登記','success');tone(true);el('dkAutoCode').value='';el('dkAutoCode').focus();return;}
     if(queue.length>=20){failAuto('掃描過快，請等待上一筆完成');return;}
-    queue.push(serial);el('dkAutoCode').value='';drainAuto();
+    queue.push(serial);el('dkAutoCode').value='';if(autoBusy)feedback('已收到 '+serial+'；等待前一筆核對（排隊 '+queue.length+' 筆）');drainAuto();
   }
   async function drainAuto(){
     if(autoBusy||!auto||!queue.length)return;
-    autoBusy=true;const token=generation,id=order.id,serial=queue.shift();
+    autoBusy=true;const token=generation,id=order.id,serial=queue.shift();feedback('正在核對 '+serial+'… 等待後台確認。');
     try{
       if(!validOrder()){failAuto('請先儲存目前訂單');return;}
       const r=await window.stage7Rpc('backoffice_assembly_auto_scan',{p_order_id:id,p_serial:serial});
@@ -108,7 +114,7 @@
   window.DKScanner = { printLabels, open(o, lines, options={}) {
     window.DKCameraScan?.close();
     stopAuto();state=null;savedLines=lines||[];order = o; generation++;canScan=options.canScan||(()=>true);
-    if(el('dkAutoScan')){el('dkAutoScan').hidden=!o?.id;el('dkAutoOrder').textContent=[o?.order_no,o?.customer_name].filter(Boolean).join('｜')||'組裝';el('dkAutoProgress').value=0;el('dkAutoProgressText').textContent='讀取組裝進度…';feedback('');syncAuto();}
+    if(el('dkAutoScan')){el('dkAutoScan').hidden=!o?.id;el('dkAutoOrder').textContent=[o?.order_no,o?.customer_name].filter(Boolean).join('｜')||'組裝';el('dkAutoProgress').value=0;el('dkAutoProgressText').textContent='讀取組裝進度…';feedback('');received('');syncAuto();}
     el('dkScanCode').value = ''; el('dkScanNote').value = ''; el('dkScanResults').replaceChildren();
     el('dkScanLookup').value = ''; el('dkScanLookupResult').textContent = '';
     el('dkScanLine').replaceChildren();
@@ -117,7 +123,11 @@
     }
     if(o?.id) run('read'); else message('請先儲存訂單，再重新開啟做掃碼核對。');
   } ,stopAuto };
-  el('dkAutoStart')?.addEventListener('click',startAuto);el('dkAutoStop')?.addEventListener('click',()=>{const n=stopAuto();feedback('已暫停連續掃碼。'+(n?' 未送出的 '+n+' 筆請重掃。':'')+(autoBusy?' 上一筆仍在確認中。':''));});el('dkAutoSubmit')?.addEventListener('click',enqueueAuto);el('dkAutoCode')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();enqueueAuto();}});
+  el('dkAutoStart')?.addEventListener('click',()=>startAuto());el('dkAutoTest')?.addEventListener('click',()=>startAuto(true));el('dkAutoRefocus')?.addEventListener('click',()=>{el('dkAutoCode').focus();focusHint();});el('dkAutoStop')?.addEventListener('click',()=>{const n=stopAuto();feedback('已暫停連續掃碼。'+(n?' 未送出的 '+n+' 筆請重掃。':'')+(autoBusy?' 上一筆仍在確認中。':''));});el('dkAutoSubmit')?.addEventListener('click',()=>{enqueueAuto(true);if(auto)el('dkAutoCode').focus();});const autoInput=el('dkAutoCode');
+  autoInput?.addEventListener('focus',focusHint);autoInput?.addEventListener('blur',()=>queueMicrotask(focusHint));
+  autoInput?.addEventListener('input',()=>{if(auto&&autoInput.value){received('收到文字：'+autoInput.value+'（等待 Enter／Tab；也可按上方按鈕）');}});
+  autoInput?.addEventListener('keydown',e=>{if(!auto||e.shiftKey&&e.key==='Tab')return;if(e.key==='Enter'||e.key==='Tab'||e.code==='NumpadEnter'||e.keyCode===13||e.keyCode===9){if(e.isComposing||e.keyCode===229){feedback('目前是中文輸入法；請切換英文 ENG 後重掃。','warning');return;}if(e.key==='Tab'&&!autoInput.value.trim())return;e.preventDefault();e.stopPropagation();enqueueAuto();}});
+
   for(const [suffix, action] of Object.entries({Bind:'bind', Unbind:'unbind', Refresh:'read', Waive:'waive', Test:'test', Ship:'ship'})) el('dkScan'+suffix)?.addEventListener('click', () => run(action));
   // Manual fields retain explicit confirmation; only dedicated auto input writes on Enter.
   ['dkScanCode','dkScanLookup'].forEach(id => el(id)?.addEventListener('keydown', event => { if(event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); } }));

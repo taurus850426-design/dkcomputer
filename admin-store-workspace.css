@@ -56,3 +56,5 @@
 #dkAutoFeedback[data-kind=success],#dkScanResults li[data-progress=done]{color:#167447;}
 #dkAutoFeedback[data-kind=warning],#dkScanResults li[data-progress=partial]{color:#946200;}
 #dkAutoFeedback[data-kind=error]{color:#b91c1c;}
+#dkAutoCode{box-sizing:border-box;min-width:0;height:44px;padding:10px;border:1px solid #94a3b8;border-radius:8px;font:inherit;background:#fff;color:#172033;}
+#dkAutoReceived{overflow-wrap:anywhere;margin:0;min-height:1.4em;}
