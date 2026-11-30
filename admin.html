@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
-    <link rel="stylesheet" href="./admin-store-workspace.css?v=5" />
+    <link rel="stylesheet" href="./admin-store-workspace.css?v=6" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet" />
   <style>
 .order-search-category { display: inline-block; margin-inline-end: .45em; padding: .1em .45em; border-radius: .35em; background: #e0e7ff; color: #312e81; font-size: .85em; white-space: nowrap; }
@@ -612,12 +612,19 @@
                   <section id="dkScanPanel" class="field full surface-info" aria-label="掃碼作業">
                     <h3>掃碼組裝／出貨核對</h3>
                     <p class="form-hint">先儲存訂單，再掃零件序號核對。掃碼只填入文字；按確認才登記。庫存仍由原本結單流程扣除。</p>
-                    <div class="field"><label for="dkScanLine">本次要裝的零件</label><select id="dkScanLine"></select></div>
+                    <div id="dkAutoScan" class="store-result-card" hidden>
+                      <div class="store-assembly-heading"><strong id="dkAutoOrder"></strong><label><input type="checkbox" id="dkAutoSound" checked /> 提示音</label></div>
+                      <p id="dkAutoProgressText" role="status" aria-live="polite">讀取組裝進度…</p><progress id="dkAutoProgress" value="0" max="1" style="width:100%"></progress>
+                      <div class="actions" style="flex-wrap:wrap"><button id="dkAutoStart" type="button" class="btn btn-primary">開始連續掃碼</button><button id="dkAutoStop" type="button" class="btn btn-ghost" hidden>暫停連續掃碼</button></div>
+                      <div id="dkAutoInputRow" hidden><label for="dkAutoCode">掃描個別 S/N 或 S/N＋P/N</label><div class="store-scan-row"><input id="dkAutoCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" /><button id="dkAutoSubmit" type="button" class="btn btn-primary">辨識並登記</button></div><button type="button" class="btn btn-ghost btn-sm" data-camera-target="dkAutoCode">用手機相機掃序號</button><p class="form-hint">開啟後，掃描槍 Enter 會自動登記符合訂單的序號。錯誤會暫停，請核對後再繼續。</p></div>
+                      <p id="dkAutoFeedback" role="status" aria-live="polite"></p>
+                    </div>
+                    <ul id="dkScanResults" aria-label="各品項組裝核對進度"></ul><div class="field"><label for="dkScanLine">本次要裝的零件</label><select id="dkScanLine"></select></div>
                     <div class="field"><label for="dkScanCode">零件序號／出貨訂單編號</label><input id="dkScanCode" autocomplete="off" /></div>
                     <div class="actions" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-ghost" data-camera-target="dkScanCode">用手機相機掃序號／訂單</button><button type="button" class="btn btn-ghost" id="dkScanBind">確認裝入這件零件</button><button type="button" class="btn btn-ghost" id="dkScanUnbind">移除此序號綁定</button><button type="button" class="btn btn-ghost" id="dkScanRefresh">重新核對</button><button type="button" class="btn btn-ghost" id="dkScanPrintOrder">列印訂單條碼貼紙</button></div>
                     <div class="field"><label for="dkScanNote">檢測紀錄／無序號品項說明</label><input id="dkScanNote" placeholder="填寫實測結果；無序號品項請寫明原因" /></div>
                     <div class="actions" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-ghost" id="dkScanWaive">確認此品項無序號</button><button type="button" class="btn btn-ghost" id="dkScanTest">確認整機測試通過</button><button type="button" class="btn btn-ghost" id="dkScanShip">核對出貨訂單</button></div>
-                    <p id="dkScanMessage" role="status" aria-live="polite"></p><ul id="dkScanResults"></ul>
+                    <p id="dkScanMessage" role="status" aria-live="polite"></p>
                     <details><summary>售後查詢：掃序號或訂單編號</summary><label for="dkScanLookup">序號／訂單編號</label><input id="dkScanLookup" autocomplete="off" /><button type="button" class="btn btn-ghost" data-camera-target="dkScanLookup">用手機相機掃碼</button><button type="button" class="btn btn-ghost" id="dkScanLookupBtn">查詢紀錄</button><pre id="dkScanLookupResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
                   </section>
                       </details>
@@ -3954,9 +3961,9 @@
     <script src="./admin-order-payment.js?v=20261029closingdeposit1"></script>
     <script src="./assets/vendor/JsBarcode.code128.min.js"></script>
     <script src="./camera-scan.js?v=20261107camera1"></script>
-    <script src="./scanner-workflow.js?v=20261107assembly1"></script>
+    <script src="./scanner-workflow.js?v=20261130auto1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129priceFollow1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261130auto1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script><script src="./admin-item-price-follow.js?v=1"></script>

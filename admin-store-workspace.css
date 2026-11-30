@@ -50,3 +50,9 @@
 .store-assembly-card button {flex-shrink:0;min-height:40px;}
 .store-assembly-parts {margin-top:4px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
 @media(max-width:640px){.store-assembly-card{align-items:stretch;flex-direction:column;gap:6px}.store-assembly-card button{align-self:stretch}}
+#dkAutoScan {display:grid;gap:8px;overflow-wrap:anywhere;}
+#dkAutoScan[hidden],#dkAutoScan [hidden]{display:none!important;}
+#dkAutoFeedback {margin:0;font-weight:700;min-height:1.5em;overflow-wrap:anywhere;}
+#dkAutoFeedback[data-kind=success],#dkScanResults li[data-progress=done]{color:#167447;}
+#dkAutoFeedback[data-kind=warning],#dkScanResults li[data-progress=partial]{color:#946200;}
+#dkAutoFeedback[data-kind=error]{color:#b91c1c;}

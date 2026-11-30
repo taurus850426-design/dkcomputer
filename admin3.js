@@ -7128,6 +7128,7 @@
       document.getElementById("shopOrderSourceBanner")?.remove();
       orderEditorGeneration++;
       if (orderForm) orderForm.hidden = true;
+      window.DKScanner?.stopAuto?.();
       document.body.classList.remove("order-workspace-open");
       editingV2OrderId = null;
       window.DKOrderEditor?.close();
@@ -7948,7 +7949,7 @@
       scheduleLiveQuotePreview();
       v2Hide(orderMsg);
       orderGuard?.clean();
-      window.DKScanner?.open(o, orderLineItems);
+      window.DKScanner?.open(o, orderLineItems, {canScan:()=>!!editingV2OrderId && !orderForm?.hidden && !orderGuard?.dirty() && document.getElementById("orderSave")?.dataset.saving!=="1" && canPerm("orders")});
       window.DKOrderEditor?.open({
         orderId: () => editingV2OrderId,
         lines: () => orderLineItems,
