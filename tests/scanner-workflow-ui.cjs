@@ -7,3 +7,20 @@ test('unsaved orders, cancelled confirmation and short test notes never write',a
 test('late response cannot populate another order',async()=>{const s=setup();let resolve;s.w.dkScanOperation=()=>new Promise(r=>resolve=r);s.w.DKScanner.open({id:'old',status:'confirmed'},[]);s.w.DKScanner.open(null,[]);resolve({ok:true,data:{lines:[{name:'OLD',qty:1,serials:['OLD']}],enabled:true}});await flush();assert.equal(s.el('dkScanResults').textContent,'');assert.match(s.el('dkScanMessage').textContent,/請先儲存/);s.dom.window.close();});
 test('completed order remains read only',async()=>{const s=setup();s.w.DKScanner.open({id:'o',status:'completed'},[]);await flush();s.el('dkScanCode').value='SN-001';s.el('dkScanBind').click();await flush();assert.equal(s.calls.length,1);assert.match(s.el('dkScanMessage').textContent,/已結束/);s.dom.window.close();});
 test('receipt newline delimiters and modal reset match scanner keyboard input',()=>{const src=read('purchase-orders.js');assert.ok(src.includes('.split(/[\\r\\n,，;；]+/)'));assert.ok(src.includes('el("poReceiveSerials").value = ""'));assert.deepEqual('SN001\r\nSN002\nSN003'.split(/[\r\n,，;；]+/),['SN001','SN002','SN003']);});
+test('explicit continuous mode parses composite serial, updates progress, handles duplicate and ambiguity, and never writes when stopped',async()=>{
+ const s=setup(),{w,el}=s;const calls=[];let serials=[],guard=true;
+ const row={line_key:'cpu',name:'CPU',qty:2,serials:[]};w.eval(read('store-scan-code.js'));
+ w.dkScanOperation=async()=>({ok:true,data:{enabled:true,lines:[{...row,serials}],tested:false}});
+ w.stage7Rpc=async(name,args)=>{calls.push([name,args]);const code=args.p_serial;if(code==='WRONG')return {ok:true,data:{outcome:'rejected',message:'零件不符'}};if(code==='AMB')return {ok:true,data:{outcome:'ambiguous',message:'請人工選擇',line_keys:['cpu','cpu2']}};if(serials.includes(code))return {ok:true,data:{outcome:'duplicate'}};serials=[...serials,code];return {ok:true,data:{outcome:'bound',serial:code,state:{lines:[{...row,serials}],enabled:true}}};};
+ const scan=code=>{el('dkAutoCode').value=code;el('dkAutoCode').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));};
+ try{
+ w.DKScanner.open({id:'o',order_no:'O-1',status:'confirmed'},[{line_key:'cpu',item_id:'i',name:'CPU',qty:2}],{canScan:()=>guard});await flush();
+ scan('SN:ONE PN:CPU123');assert.equal(calls.length,0);
+ el('dkAutoStart').click();scan('SN:ONE PN:CPU123');scan('TWO');await flush();await flush();
+ assert.equal(calls.length,2);assert.equal(calls[0][1].p_serial,'ONE');assert.match(el('dkAutoProgressText').textContent,/2 \/ 2.*100%/);assert.match(el('dkAutoFeedback').textContent,/TWO/);
+ scan('ONE');await flush();assert.match(el('dkAutoFeedback').textContent,/不重複|未重複/);
+ scan('AMB');await flush();assert.match(el('dkAutoFeedback').textContent,/人工選擇/);assert.equal(el('dkScanCode').value,'AMB');assert.equal(el('dkScanLine').value,'');assert.equal(el('dkAutoInputRow').hidden,true);
+ scan('THREE');assert.equal(calls.length,4);
+ el('dkAutoStart').click();guard=false;scan('THREE');await flush();assert.equal(calls.length,4);assert.match(el('dkAutoFeedback').textContent,/儲存/);
+ }finally{w.close();}
+});
