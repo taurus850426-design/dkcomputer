@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
-    <link rel="stylesheet" href="./admin-store-workspace.css?v=4" />
+    <link rel="stylesheet" href="./admin-store-workspace.css?v=5" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.snow.min.css" rel="stylesheet" />
   <style>
 .order-search-category { display: inline-block; margin-inline-end: .45em; padding: .1em .45em; border-radius: .35em; background: #e0e7ff; color: #312e81; font-size: .85em; white-space: nowrap; }
@@ -70,7 +70,7 @@
             <nav id="storeModes" class="store-modes" aria-label="門市作業">
               <button type="button" class="store-mode" data-mode="checkout"><strong>快速結帳</strong><small>掃商品、收款</small></button>
               <button type="button" class="store-mode" data-mode="receive" data-admin-only><strong>到貨入庫</strong><small>直接掃碼／叫貨單</small></button>
-              <button type="button" class="store-mode" data-mode="assembly"><strong>電腦組裝</strong><small>掃訂單、核對序號</small></button>
+              <button type="button" class="store-mode" data-mode="assembly"><strong>電腦組裝</strong><small>搜尋進行中訂單、核對序號</small></button>
               <button type="button" class="store-mode" data-mode="delivery"><strong>訂單交付</strong><small>掃訂單、尾款及交機</small></button>
               <button type="button" class="store-mode" data-mode="product"><strong>商品查詢</strong><small>售價、庫存</small></button>
               <button type="button" class="store-mode" data-mode="aftersale"><strong>售後查詢</strong><small>序號、原訂單</small></button>
@@ -82,6 +82,11 @@
               <p class="muted small">掃碼前請切換英文輸入法（Windows：Win + 空白鍵，選 ENG）。</p>
               <p id="storeMessage" class="store-message" role="status" aria-live="polite"></p>
               <div id="storeResult"></div><div id="storeLookupResults" hidden></div>
+              <section id="storeAssemblyOrders" hidden aria-label="進行中訂單">
+                <div class="store-assembly-heading"><strong>進行中訂單</strong><button type="button" class="btn btn-ghost btn-sm" id="storeAssemblyRefresh">更新清單</button></div>
+                <p id="storeAssemblyCount" class="muted small" aria-live="polite"></p>
+                <div id="storeAssemblyList"></div><button type="button" id="storeAssemblyMore" class="btn btn-ghost" hidden>顯示更多訂單</button>
+              </section>
               <div id="storeSearchPanel" hidden><label for="storeSearch">找不到條碼？搜尋庫存商品</label><input id="storeSearch" type="search" autocomplete="off" placeholder="品名／SKU" /><div id="storeSearchResults"></div></div>
               <button id="storePurchaseList" type="button" class="btn btn-ghost" hidden data-admin-only>開啟叫貨單清單</button>
               <section id="storeDirectReceipt" data-admin-only hidden>
@@ -3951,7 +3956,7 @@
     <script src="./camera-scan.js?v=20261107camera1"></script>
     <script src="./scanner-workflow.js?v=20261107assembly1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129priceFollow1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=6"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=1"></script><script src="./admin-category-cost.js?v=1"></script><script src="./admin3.js?v=20261129priceFollow1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script><script src="./admin-item-price-follow.js?v=1"></script>

@@ -54,7 +54,7 @@ test('store workspace desktop/mobile, six task entry points, no overflow and sca
    await page.goto('about:blank');await page.setViewportSize({width,height:844});
    await page.setContent(fs.readFileSync('admin.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*>/gi,''));
    for(const f of ['styles.css','admin-wide.css','admin-theme.css','admin-store-workspace.css'])await page.addStyleTag({content:fs.readFileSync(f,'utf8')});
-   await page.evaluate(p=>{document.getElementById('panel').hidden=false;window.DK={isAdminAuthed:()=>true,canPermission:()=>true,getCurrentAdminUser:()=>({userId:'u'}),getItems:()=>[]};window.stage7IsAdminRole=()=>true;window.stage7Rpc=async()=>({ok:true,data:p});},product);
+   await page.evaluate(p=>{document.getElementById('panel').hidden=false;window.DK={isAdminAuthed:()=>true,canPermission:()=>true,getCurrentAdminUser:()=>({userId:'u'}),getItems:()=>[],getOrders:()=>[{id:'A',order_no:'DK-01',customer_name:'測試客人',status:'confirmed',items:[{name:'超長商品規格測試 RTX 顯示卡 1234567890123456789012345678901234567890',qty:1}]}],fetchV2DataFromSupabase:async()=>true};window.stage7IsAdminRole=()=>true;window.stage7Rpc=async()=>({ok:true,data:p});},product);
    await page.addScriptTag({content:fs.readFileSync('admin-store-workspace.js','utf8')});
    assert.equal(await page.locator('#storeOpen').evaluate(e=>e.closest('#storeMainEntry,#storeSidebarEntry').id),width>=1100?'storeSidebarEntry':'storeMainEntry');
    assert.equal(await page.locator('#storeOpen').count(),1);
@@ -74,7 +74,37 @@ test('store workspace desktop/mobile, six task entry points, no overflow and sca
    assert.equal(await page.locator('#storeCode').evaluate(e=>e===document.activeElement),true);
    assert.equal(await page.locator('#storeWorkspace').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    assert.equal(await page.locator('#storeCheckout').isDisabled(),true);
+   await page.locator('[data-mode=assembly]').click();
+   await page.locator('#storeAssemblyList').getByText('測試客人').waitFor();
+   assert.equal(await page.locator('#storeWorkspace').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+   if(width===390)assert.equal(await page.locator('#storeCode').evaluate(e=>e===document.activeElement),false);
+   await page.locator('#storeCode').fill('測試客人');assert.equal(await page.locator('#storeAssemblyList button').count(),1);
   }
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
+});
+test('assembly shows active orders and supports customer/parts/name search, scan exact order and direct navigation without writes',async()=>{
+ const s=setup(),{w,el,calls,nav}=s;
+ const list=[
+  {id:'A',order_no:'DK-A001',customer_name:'王小明',status:'confirmed',sales_type:'整機',date:'2026-11-29',items:[{name:'Crucial E100 1TB SSD',qty:1}]},
+  {id:'B',order_no:'DK-A0012',customer_name:'陳先生',status:'pending',sales_type:'升級',date:'2026-11-30',items:[{name:'RTX 3070',qty:1}]},
+  {id:'C',order_no:'OLD',customer_name:'王小明',status:'completed',date:'2026-11-30',items:[]},
+  {id:'D',order_no:'SHIP',customer_name:'王小明',status:'shipped',items:[]},
+  {id:'E',order_no:'VOID',customer_name:'取消',status:'cancelled',items:[]},
+  ...Array.from({length:12},(_,i)=>({id:'X'+i,order_no:'X'+i,customer_name:'測試'+i,status:'paid',items:[]}))
+ ];
+ let refreshed=0;
+ w.DK.getOrders=()=>list;w.DK.fetchV2DataFromSupabase=async()=>{refreshed++;return true;};
+ const change=q=>{el('storeCode').value=q;el('storeCode').dispatchEvent(new w.Event('input'));};
+ try{
+  el('storeOpen').click();el('storeModes').querySelector('[data-mode=assembly]').click();await tick();
+  assert.equal(el('storeAssemblyOrders').hidden,false);assert.match(el('storeAssemblyCount').textContent,/14 筆/);assert.equal(el('storeAssemblyList').querySelectorAll('button').length,12);
+  el('storeAssemblyMore').click();assert.equal(el('storeAssemblyList').querySelectorAll('button').length,14);
+  change('王小明');assert.match(el('storeAssemblyList').textContent,/DK-A001/);assert.doesNotMatch(el('storeAssemblyList').textContent,/OLD|SHIP/);
+  change('Crucial 1TB');assert.equal(el('storeAssemblyList').querySelectorAll('button').length,1);
+  change('DK-A001');el('storeCode').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert.equal(el('storeAssemblyList').querySelectorAll('button').length,1);assert.doesNotMatch(el('storeAssemblyList').textContent,/DK-A0012/);
+  el('storeAssemblyRefresh').click();await tick();assert.equal(refreshed,2);
+  el('storeAssemblyList').querySelector('button').click();await tick();assert.deepEqual(nav,[['A','assembly']]);assert.equal(el('storeWorkspace').open,false);assert.equal(calls.length,0);
+  el('storeOpen').click();assert.equal(el('storeAssemblyOrders').hidden,true);
+ }finally{s.dom.window.close();}
 });
