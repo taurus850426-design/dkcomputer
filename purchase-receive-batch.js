@@ -3,7 +3,7 @@
   'use strict';
   function pendingForOrder(orderId, purchases){
     if (!orderId) return [];
-    return (purchases || []).filter(po => po && ['draft','ordered','partial'].includes(po.status)).map(po => {
+    return (purchases || []).filter(po => po && !po.deletedAt && !po.deleted_at && ['draft','ordered','partial','received'].includes(po.status)).map(po => {
       const items=(po.items || []).filter(it => it.procurementStatus !== 'received' &&
         (String(it.sourceSalesOrderId || '') === String(orderId) || (!it.sourceSalesOrderId && String(po.sourceSalesOrderId || '') === String(orderId))));
       return {order:po,items};
@@ -19,6 +19,7 @@
       const linked=!!(item.sourceSalesOrderId && item.sourceSalesOrderLineKey);
       const destination=options.destination==='auto' ? (linked?'customer':'inventory') : options.destination;
       if (!['customer','inventory'].includes(destination)) issues.push(name+'：請選擇到貨用途');
+      if (!String(item.selectedVendor || item.manualVendor || '').trim() && options.requireVendor) issues.push(name+'：未選廠商');
       if (!(Number(options.priceOf(item))>0)) issues.push(name+'：尚無有效廠商報價');
       if (!String(item.category || '').trim()) issues.push(name+'：尚未設定品類');
       if (!Number.isFinite(Number(item.quantity)) || Number(item.quantity)<=0) issues.push(name+'：數量無效');

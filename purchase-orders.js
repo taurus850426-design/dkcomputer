@@ -292,19 +292,40 @@
     const src = salesOrder && typeof salesOrder === "object" ? salesOrder : null;
     if (!src || !src.id) return { ok: false, error: "缺少來源訂單 ID" };
     const sourceId = String(src.id);
-    const wanted = (Array.isArray(src.items) ? src.items : []).filter(function (line) {
-      return String(line.fulfillment_type || line.fulfillmentType || "") === "procurement";
-    });
     const all = loadOrders();
-    let order = all.find(function (o) { return String(o.sourceSalesOrderId || "") === sourceId; }) || null;
+    const linked = all.filter(o => String(o.sourceSalesOrderId || "") === sourceId);
+    const closed = linked.filter(o => o.status === "received");
+    // A local draft may have appended a line after the cloud document was locked.
+    // Never write that document back or duplicate a receipt; explicitly reload it first.
+    if (closed.some(o => o.items.some(it => it.procurementStatus !== "received"))) {
+      return {ok:false,warnings:["叫貨單與到貨紀錄不一致，請在訂單採購進度按「補建遺漏叫貨單」，先核對雲端原單。"]};
+    }
+    const archivedKeys = new Set(closed.flatMap(o => o.items.map(it => String(it.sourceSalesOrderLineKey || ""))));
+    const open = linked.filter(o => ["draft","ordered","partial"].includes(o.status));
+    let order = open.find(o => o.status === "draft") || open[0] || null;
+    const otherKeys = new Set(open.filter(o => o !== order).flatMap(o => o.items.map(it => String(it.sourceSalesOrderLineKey || ""))));
+    const wanted = (Array.isArray(src.items) ? src.items : []).filter(function (line) {
+      return String(line.fulfillment_type || line.fulfillmentType || "") === "procurement"
+        && !archivedKeys.has(String(line.line_key || line.lineKey || line.id || ""))
+        && !otherKeys.has(String(line.line_key || line.lineKey || line.id || ""));
+    });
     const warnings = [];
     const costKeysToClear = [];
-
-    if (!order && !wanted.length) return { ok: true, skipped: true };
+    if (closed.some(o => o.items.some(it => (src.items || []).some(line =>
+        String(line.fulfillment_type || line.fulfillmentType || "") === "procurement" &&
+        String(line.line_key || line.lineKey || line.id || "") === it.sourceSalesOrderLineKey)))) {
+      warnings.push("已有到貨紀錄但訂單尚未連結，請核對原出庫紀錄；未重複建立採購。");
+    }
+    if (!order && !wanted.length) return { ok: !warnings.length, skipped: true, warnings };
     if (!order) {
+      const baseId = "po-sales-" + sourceId;
+      const supplement = linked.length || loadOrdersAll().some(o => o.id === baseId);
+      const suffix = supplement ? "-supp-" + String(wanted[0].line_key || wanted[0].lineKey || wanted[0].id || "") : "";
+      if (supplement && suffix === "-supp-") return {ok:false,warnings:["缺少來源品項識別碼，請重新核對訂單。"]};
+      if (loadOrdersAll().some(o => o.id === baseId + suffix)) return {ok:false,warnings:["補充叫貨單已存在或已取消，請核對原紀錄。"]};
       order = normalizeOrder({
-        id: "po-sales-" + sourceId,
-        orderNo: "PO-" + String(src.order_no || src.orderNo || sourceId),
+        id: baseId + suffix,
+        orderNo: "PO-" + String(src.order_no || src.orderNo || sourceId) + (supplement ? "-補-" + String(linked.length + 1) : ""),
         status: "draft",
         note: String(src.customer_name || src.customerName || "") + "｜來源訂單：" + String(src.order_no || src.orderNo || ""),
         sourceSalesOrderId: sourceId,
@@ -320,7 +341,7 @@
     const nextLinked = [];
     wanted.forEach(function (line, index) {
       const lineKey = String(line.line_key || line.lineKey || line.id || (sourceId + ":" + index));
-      const latestCancellation = (order.shortageHistory || []).slice().reverse().find(entry => entry.before?.sourceSalesOrderLineKey === lineKey && entry.mode === "cancel");
+      const latestCancellation = linked.flatMap(o => o.shortageHistory || []).concat(order.shortageHistory || []).slice().reverse().find(entry => entry.before?.sourceSalesOrderLineKey === lineKey && entry.mode === "cancel");
       if (latestCancellation && !existingByKey.has(lineKey)) {
         warnings.push("「" + String(line.name || line.spec || "品項") + "」已取消採購，未自動重新加入；仍有需求請重新確認叫貨。");
         return;
@@ -386,6 +407,7 @@
     });
     const unrelated = (order.items || []).filter(function (it) { return !it.sourceSalesOrderLineKey; });
     order.items = unrelated.concat(nextLinked);
+    if (!order.items.length && !all.some(o => o.id === order.id)) return {ok:!warnings.length,skipped:true,warnings};
     order.updatedAt = new Date().toISOString();
     order.sourceSalesOrderNo = String(src.order_no || src.orderNo || order.sourceSalesOrderNo || "");
     order.sourceCustomerName = String(src.customer_name || src.customerName || order.sourceCustomerName || "");
@@ -396,6 +418,7 @@
     if (!saveOrders(all)) return { ok: false, error: "叫貨單本機儲存失敗" };
     const result = window.DK?.upsertPurchaseOrderToSupabase
       ? await window.DK.upsertPurchaseOrderToSupabase(order) : { ok: false, error: "雲端同步功能未載入" };
+    if (order.items.some(it => it.procurementStatus !== "received" && (!itemVendor(it) || !itemPrice(it)))) warnings.push("仍有採購品項未選廠商或未填進價，請先完成比價／補報價。");
     if (!result?.ok) warnings.push("訂單已儲存，但叫貨單雲端同步未完成：" + String(result?.error || "請核對原單"));
     try { window.dispatchEvent(new CustomEvent("dk:purchase-orders-updated", { detail: { source: "sales-sync" } })); } catch (_) {}
     return { ok: !!result?.ok, order: order, warnings: warnings };
@@ -403,6 +426,17 @@
 
   window.DKPurchaseOrderSync = window.DKPurchaseOrderSync || {};
   window.DKPurchaseOrderSync.syncFromSalesOrder = syncFromSalesOrder;
+  window.DKPurchaseOrderSync.repairMissing = async function(src) {
+    if (purchaseOperationBusy || !window.stage7IsAdminRole?.() || !window.DK?.canPermission?.("purchase")) return {ok:false,warnings:["沒有採購補登權限或已有作業進行中。"]};
+    const stale = loadOrders().filter(o => o.sourceSalesOrderId === String(src.id) && o.status === "received" && o.items.some(it => it.procurementStatus !== "received"));
+    if (!window.DK.pullPurchaseOrdersFromCloud) return {ok:false,warnings:["無法核對雲端叫貨單。"]};
+    for (const o of stale.length ? stale : [null]) {
+      const result = await window.DK.pullPurchaseOrdersFromCloud(o ? {preferCloudId:o.id,localDraft:o} : {});
+      if (!result?.ok) return {ok:false,warnings:[result?.error || "雲端核對失敗，未新增單據。"]};
+    }
+    return syncFromSalesOrder(src);
+  };
+
 
   function nextOrderNo(list) {
     const day = ymdCompact(new Date());
@@ -903,6 +937,10 @@
         lock.hidden = true;
       }
     }
+    if (lock && String(o.id).includes("-supp-")) {
+      lock.hidden = false;
+      lock.textContent = "補充叫貨單：只處理遺漏品項，原到貨紀錄不變。若已付款，請先核對廠商對帳及既有付款，勿重複付款或記帳。";
+    }
     if (addCard) addCard.hidden = !isEditable(o);
     if (el("poManualBox")) el("poManualBox").hidden = true;
     if (el("poCompareSummary")) el("poCompareSummary").hidden = true;
@@ -1043,6 +1081,8 @@
     const tot = orderTotals(currentOrder);
     if (sum) {
       sum.innerHTML =
+        "<span>到貨 " + items.filter(it => it.procurementStatus === "received").length + "/" + items.length + " 項</span>" +
+        (tot.unassigned ? "<span class=\"badge danger\">" + tot.unassigned + " 項未選廠商</span>" : "") +
         "<span>品項 " + esc(String(tot.itemCount)) + "</span>" +
         "<span>總數量 " + esc(String(tot.totalQty)) + "</span>" +
         "<span>預計採購 " + esc(fmtNT(tot.totalAmount)) + "</span>";
@@ -1949,7 +1989,7 @@
   }
   function bulkReceivePlan() {
     return window.DKPurchaseBatch.plan(currentOrder, {
-      destination: el("poBulkReceiveDestination").value, priceOf: itemPrice,
+      destination: el("poBulkReceiveDestination").value, priceOf: itemPrice, requireVendor: true,
       orders: window.DK?.getOrders?.() || [], allowCompleted: el("poBulkReceiveReviewed").checked,
       sourceOrderId: bulkReceiveSnapshot?.sourceOrderId || "",
     });
@@ -2029,7 +2069,7 @@
     if (!currentOrder) return;
     const item = (currentOrder.items || []).find(function (it) { return String(it.id) === String(itemId); });
     if (!item || !canReceiveItem(currentOrder, item)) return showMsg("此品項目前不能登記到貨", 3000);
-    if (!(itemPrice(item) > 0)) return showMsg("請先補上廠商報價，再登記到貨", 3500);
+    if (!itemVendor(item) || !(itemPrice(item) > 0)) return showMsg("請先補上實際廠商及進價，再登記到貨", 3500);
     receiveModalItemId = String(item.id);
     receiveModalMode = "receive";
     if (el("poReceiveSerials")) { el("poReceiveSerials").value = ""; el("poReceiveSerials").disabled = false; }

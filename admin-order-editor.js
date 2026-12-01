@@ -49,8 +49,13 @@
     };
     pending.forEach((line, index) => addNeed(line.line_key || line.lineKey || "line-" + index,
       (line.name || line.spec || "未命名品項") + " × " + (line.qty || 1)));
-    linkedPending.forEach(row => row.items.forEach(item => addNeed(item.sourceSalesOrderLineKey || item.id,
-      (item.selectedSpec || item.requestText || "未命名品項") + " × " + (item.quantity || 1))));
+    linkedPending.forEach(row => row.items.forEach(item => {
+      const key = item.sourceSalesOrderLineKey || item.id;
+      const reason = !(item.selectedVendor || item.manualVendor) ? "（未選廠商）" :
+        !(Number(item.selectedUnitPrice || item.manualUnitPrice)>0) ? "（未填進價）" : "";
+      addNeed(key,(item.selectedSpec || item.requestText || "未命名品項") + " × " + (item.quantity || 1));
+      if (reason) need.set(key,need.get(key)+reason);
+    }));
     list.replaceChildren(...Array.from(need.values(), description => {
       const item = document.createElement("li");
       item.textContent = description;
@@ -58,10 +63,14 @@
     }));
     list.hidden = !need.size;
 
+    const receivedCount = active.flatMap(row => row.items || []).filter(item => item.procurementStatus === "received").length;
     const purchaseState = need.size
-      ? need.size + " 項待到貨或待核對"
+      ? (receivedCount ? "到貨 " + receivedCount + "/" + (receivedCount + need.size) + " 項・" : "") + need.size + " 項待到貨或待核對"
       : active.some(row => row.status === "received") ? "已到貨" : "無待採購品項";
     el("orderEditorPurchaseState").textContent = purchaseState;
+    const repair = el("orderEditorRepairPurchase");
+    const activeKeys = new Set(active.filter(row => row.status !== "received").flatMap(row => (row.items || []).filter(it => it.procurementStatus !== "received").map(it => String(it.sourceSalesOrderLineKey || ""))));
+    if (repair) repair.hidden = !orderId || closed || !context.canRepairPurchase?.() || !pending.some(line => !activeKeys.has(String(line.line_key || line.lineKey || line.id || "")));
     el("orderEditorPurchaseLinks").replaceChildren(...(context.canOpenPurchase() ? active.map(row => {
       const button = document.createElement("button");
       button.type = "button";
@@ -124,6 +133,11 @@
     if (!button || !context) return;
     if (button.dataset.orderEditorTarget) {
       reveal(button.dataset.orderEditorTarget);
+    } else if (button.id === "orderEditorRepairPurchase") {
+      if (button.disabled || !context.repairPurchase) return;
+      button.disabled = true;
+      try { await context.repairPurchase(); } catch (error) { context.notice(String(error?.message || error)); }
+      finally { button.disabled = false; }
     } else if (button.dataset.orderEditorPurchaseId) {
       context.openPurchase(button.dataset.orderEditorPurchaseId);
     } else if (button.id === "orderEditorCustomerMessage") {
