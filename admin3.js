@@ -7562,15 +7562,15 @@
         return { label: "已完成・到貨待核對", className: "status-warning" };
       const lines = (Array.isArray(order?.items) ? order.items : []).filter((line) => line && typeof line === "object");
       const procurementLines = lines.filter((line) => String(line.fulfillment_type || line.fulfillmentType || "") === "procurement");
-      if (!procurementLines.length) return { label: "不需叫貨", className: "status-muted" };
       const sourceId = String(order?.id || "");
-      const po = (Array.isArray(purchaseOrders) ? purchaseOrders : []).find((row) => row && String(row.sourceSalesOrderId || row.source_sales_order_id || "") === sourceId);
-      if (!po) return { label: "未叫貨", className: "status-danger" };
-      const status = String(po.status || "draft");
-      if (status === "received") return { label: "已到貨", className: "status-success" };
-      if (status === "partial") return { label: "部分到貨", className: "status-warning" };
-      if (status === "ordered") return { label: "已叫貨", className: "status-info" };
-      return { label: "未叫貨", className: "status-danger" };
+      const linked = (Array.isArray(purchaseOrders) ? purchaseOrders : []).filter(row => row && !row.deletedAt && !row.deleted_at && row.status !== "cancelled" && String(row.sourceSalesOrderId || row.source_sales_order_id || "") === sourceId);
+      const receivedKeys = new Set(linked.flatMap(row => row.items || []).filter(it => it.procurementStatus === "received").map(it => String(it.sourceSalesOrderLineKey || it.id)));
+      const pendingKeys = new Set(procurementLines.map((line,i) => String(line.line_key || line.lineKey || line.id || "line-"+i)));
+      for (const row of window.DKPurchaseBatch?.pendingForOrder(sourceId,purchaseOrders) || []) for (const it of row.items) pendingKeys.add(String(it.sourceSalesOrderLineKey || it.id));
+      const pending = pendingKeys.size;
+      const received = [...receivedKeys].filter(key => !pendingKeys.has(key)).length;
+      if (!pending) return received ? {label:"已到貨 "+received+" 項",className:"status-success"} : {label:"不需叫貨",className:"status-muted"};
+      return { label: (received ? "到貨 " + received + "/" + (received + pending) : "待採購 " + pending + " 項") + "・待核對 " + pending + " 項", className: "status-warning" };
     }
 
     function orderDueSummaryCell(o) {
@@ -7727,6 +7727,10 @@
           });
           successMessage = "已改為已收款";
         } else if (action === "delivery") {
+          const unresolved = (order.items || []).filter(line => (line.fulfillment_type || line.fulfillmentType) === "procurement");
+          if (unresolved.length || pendingLinkedPurchases(order.id).length) {
+            if (!confirm("尚有採購／到貨紀錄待核對：" + unresolved.map(line => line.name || line.spec).join("、") + "。\n建議先補登；若客戶確實已交付，可如實登記，結案仍需完成採購核對。是否繼續？")) { openV2OrderEditor(order.id); return; }
+          }
           if (typeof DK.setOrderOperations !== "function") throw new Error("交貨寫入功能尚未載入");
           res = await DK.setOrderOperations({
             ...order,
@@ -7738,6 +7742,11 @@
         } else if (action === "complete") {
           const pendingPurchases = pendingLinkedPurchases(order.id);
           if (pendingPurchases.length) {
+            if (pendingPurchases.some(row => row.order.status === "received" || row.order.status === "draft")) {
+              openV2OrderEditor(order.id);
+              document.querySelector("#orderEditorProcurement")?.setAttribute("open", "");
+              return showCenterToast("請先核對採購進度，補齊廠商及到貨紀錄。", "error");
+            }
             const go = window.confirm(pendingPurchaseMessage(pendingPurchases) + "\n\n是否開啟第一張叫貨單的到貨確認？只列出本訂單的未到貨品項，請確認實際收到後再登記。核對完成後請回訂單確認交付並完成。");
             if (go && canPerm("purchase")) { switchTab("purchase"); window.__dkPurchaseOrdersOpen?.(pendingPurchases[0].order.id, order.id); }
             return;
@@ -7746,6 +7755,8 @@
             line && (line.fulfillment_type || line.fulfillmentType) === "procurement"
           );
           if (pendingLine) {
+            openV2OrderEditor(order.id);
+            document.querySelector("#orderEditorProcurement")?.setAttribute("open", "");
             throw new Error("採購品項「" + (pendingLine.name || pendingLine.spec || "未命名品項") +
               "」尚未連結到貨或出庫紀錄。請開啟此訂單查看採購進度。");
           }
@@ -7958,6 +7969,17 @@
         dirty: () => orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1",
         notice: message => v2Show(orderMsg, message),
         savedOrder: () => DK.getOrders().find(row => String(row.id) === String(editingV2OrderId)),
+        canRepairPurchase: () => canPerm("purchase") && !!window.stage7IsAdminRole?.(),
+        async repairPurchase() {
+          if (orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1") return v2Show(orderMsg, "請先儲存目前的訂單修改。");
+          const saved = DK.getOrders().find(row => String(row.id) === String(editingV2OrderId));
+          if (!saved || !window.DKPurchaseOrderSync?.repairMissing) return;
+          if (!confirm("核對雲端原叫貨單並補建遺漏品項？不會登記到貨、付款或改寫已到貨紀錄。")) return;
+          const result = await window.DKPurchaseOrderSync.repairMissing(saved);
+          const message = (result?.ok ? "已補建／核對叫貨單。請填實際廠商與成本，登記到貨，再核對既有廠商付款紀錄。" : "補建未完成，請核對原單。") + " " + (result?.warnings || []).join(" ");
+          v2Show(orderMsg,message); showCenterToast(message,result?.ok?"success":"error");
+          window.DKOrderEditor?.refresh();
+        },
         openPurchase(purchaseId) {
           if (!canPerm("purchase")) return;
           if (orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1") {
@@ -8356,6 +8378,7 @@
         if (payload.payment_status === "paid" && payload.received_amount < amountDue) return v2Show(orderMsg, "已收款金額不可低於訂單應收總額");
         if (payload.payment_status !== "unpaid" && !payload.payment_date) return v2Show(orderMsg, "請填寫收款日期");
         if (payload.delivery_status === "delivered" && !payload.delivered_at) return v2Show(orderMsg, "請填寫交付日期");
+        if (payload.delivery_status === "delivered" && previousOrder?.delivery_status !== "delivered" && payload.items.some(line => line.fulfillment_type === "procurement") && !confirm("仍有採購品項未登記到貨。建議先核對採購；若確實已交付，可如實登記，但仍須補齊採購才可結案。是否繼續？")) return v2Show(orderMsg,"請先查看採購進度。");
         if (payload.status === "completed") {
           if (previousOrder?.status !== "completed") {
             const pendingPurchases = pendingLinkedPurchases(editingV2OrderId);

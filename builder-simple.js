@@ -1,12 +1,12 @@
 (function(){
 'use strict';
 const core=window.DKBuilder,$=id=>document.getElementById(id),KEY='dk_simple_builder_v1';
-let catalog=null,selectedIds={},extras=[],quantities={},query='',filters={},expandedSlot=null,adding=null,orderOptions={retain_boxes:false,fulfillment_preference:'undecided'};
+let catalog=null,selectedIds={},extras=[],quantities={},query='',filters={},expandedSlot=null,advancedSlot=null,adding=null,orderOptions={retain_boxes:false,fulfillment_preference:'undecided'};
 const deliveryOptions=window.DKBuilderOrderOptions;
 const peripherals=window.DKBuilderPeripherals,slots=[...core.slots,...peripherals.slots],mobile=window.matchMedia('(max-width:900px)');
 const categoryFor=(p,key)=>peripherals.slots.some(s=>s.key===key)?peripherals.category(p,key):facets.category(p,key);
 const validQty=n=>Number.isInteger(Number(n))&&Number(n)>=1&&Number(n)<=99;
-const facets=window.DKBuilderCategories,LIMIT=100;
+const facets=window.DKBuilderCategories;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>'NT$ '+Number(n||0).toLocaleString('zh-TW');
 function restore(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');if(d?.version===2){selectedIds=d.ids||{};extras=Array.isArray(d.extras)?d.extras:[];quantities=d.quantities||{};orderOptions=deliveryOptions.normalize(d.order_options);}else if(d&&typeof d==='object')selectedIds=d;}catch(_){}}
@@ -15,22 +15,29 @@ function selected(){const result=core.resolve(selectedIds,catalog?.products||[])
 function lines(){const products=catalog?.products||[],p=selected();return slots.flatMap(slot=>[...(p[slot.key]?[{key:slot.key,slot,item:p[slot.key],qty:validQty(quantities[slot.key])?Number(quantities[slot.key]):1}]:[]),...extras.filter(x=>x.slot===slot.key).map(x=>({key:x.key,slot,item:products.find(p=>p.id===x.id),qty:validQty(x.qty)?Number(x.qty):1})).filter(x=>x.item)]);}
 function baseFor(slot){return (catalog?.products||[]).filter(p=>(slot.optional?peripherals.isPart(p,slot.key):core.isPart(p,slot.key))&&window.DKCatalogPricePolicy.accepts(p));}
 function optionsFor(slot){
- const f=filters[slot.key]||{},q=query.toLowerCase();
- return baseFor(slot).filter(p=>(!f.category||categoryFor(p,slot.key)===f.category)&&(!f.brand||facets.brand(p)===f.brand)&&(!q||facets.matches(p,q))).sort((a,b)=>(a.price||0)-(b.price||0));
+ const f=filters[slot.key]||{},q=query.toLowerCase(),local=(f.query||'').toLowerCase();
+ return baseFor(slot).filter(p=>(!f.category||categoryFor(p,slot.key)===f.category)&&(!f.brand||facets.brand(p)===f.brand)&&(!q||facets.matches(p,q))&&(!local||facets.matches(p,local))&&(!f.min||p.price>=Number(f.min))&&(!f.max||p.price<=Number(f.max))).sort((a,b)=>(a.price||0)-(b.price||0));
 }
 function renderSlots(){
- const current=selected();
+ const current=selected(),allRows=lines();
  $('slotList').innerHTML=slots.map(slot=>{
-  const chosen=adding===slot.key?null:current[slot.key],base=baseFor(slot),rows=lines().filter(x=>x.slot.key===slot.key);
-  if(!filters[slot.key])filters[slot.key]={category:chosen?categoryFor(chosen,slot.key):'',brand:''};
+  const chosen=adding===slot.key?null:current[slot.key],base=baseFor(slot),rows=allRows.filter(x=>x.slot.key===slot.key);
+  if(!filters[slot.key])filters[slot.key]={category:'',brand:''};
   const f=filters[slot.key],categories=facets.values(base,p=>categoryFor(p,slot.key)),brands=facets.values(base.filter(p=>!f.category||categoryFor(p,slot.key)===f.category),facets.brand);
-  const ready=!!f.category||!!query,items=ready?optionsFor(slot):[],visible=items.slice(0,LIMIT);
+  const items=optionsFor(slot),active=advancedSlot===slot.key,filtered=!!(f.category||f.brand||f.query||f.min||f.max);
+  // A filtered-out selection remains visible and selected, never lost.
+  const visible=items.slice();if(chosen&&!visible.some(p=>p.id===chosen.id))visible.unshift(chosen);
   const option=(v,active,label=v)=>'<option value="'+esc(v)+'" '+(active===v?'selected':'')+'>'+esc(label)+'</option>';
-  return (slot.key==='cpu'?'<h3>主機零件</h3>':slot.key==='os'?'<h3>作業系統與周邊（可留空）</h3>':'')+'<details class="simple-slot" data-part="'+slot.key+'" '+(!mobile.matches||expandedSlot===slot.key?'open':'')+'><summary class="simple-slot-title"><div><strong>'+esc(slot.title)+(rows.length?' · '+rows.reduce((n,x)=>n+x.qty,0)+' 件':'')+'</strong><span>'+esc(rows.length?rows.map(x=>facets.productLabel(x.item)+(x.qty>1?' × '+x.qty:'')).join('、'):'點開選擇')+'</span></div><span class="slot-toggle" aria-hidden="true"></span></summary><div class="simple-slot-body"><p class="small muted">'+esc(slot.plain)+'</p>'+rows.map(x=>'<div class="chosen-row"><span>'+esc(facets.productLabel(x.item))+'</span><label>數量<input type="number" min="1" max="99" step="1" data-qty="'+esc(x.key)+'" value="'+x.qty+'" aria-label="'+esc(x.item.name)+'數量"></label><button type="button" class="text-button" data-remove="'+esc(x.key)+'">移除</button></div>').join('')+(rows.length?'<button type="button" class="secondary" data-add="'+slot.key+'">再加一項'+esc(slot.title)+'</button>':'')+(adding===slot.key?'<p class="small">正在加購：選擇商品後加入，原有商品會保留。</p>':'')+
-   '<div class="simple-category-grid"><label>規格分類<select data-slot-filter="'+slot.key+'" aria-label="'+esc(slot.title)+'規格分類"><option value="">先選分類，或直接搜尋型號</option>'+categories.map(v=>option(v,f.category)).join('')+'</select></label><label>品牌<select data-brand-filter="'+slot.key+'" aria-label="'+esc(slot.title)+'品牌"><option value="">全部品牌</option>'+brands.map(v=>option(v,f.brand,facets.brandLabel(v))).join('')+'</select></label></div>'+
-   '<select data-slot="'+slot.key+'" aria-label="選擇'+esc(slot.title)+'" '+(!ready?'disabled':'')+'><option value="">'+(!ready?'— 請先選規格分類 —':items.length?'— 選擇'+esc(slot.title)+' —':'— 沒有符合的商品，請調整分類或搜尋 —')+'</option>'+visible.map(p=>'<option value="'+esc(p.id)+'" '+(chosen?.id===p.id?'selected':'')+'>'+esc(facets.productLabel(p))+' · '+money(p.price)+'</option>').join('')+'</select>'+
-   (chosen?'<p class="simple-chosen">目前已選：'+esc(facets.productLabel(chosen))+' · '+money(chosen.price)+(visible.some(p=>p.id===chosen.id)?'':'（目前篩選未顯示，配單仍保留）')+'</p>':'')+
-   '<p class="small muted">'+(!ready?'先選規格分類，可避免大量商品擠在同一選單。':items.length.toLocaleString('zh-TW')+' 個符合商品'+(items.length>LIMIT?'；先顯示價格最低的 '+LIMIT+' 筆，請再選品牌或搜尋型號縮小範圍。':''))+'</p></div></details>';
+  const controls=x=>'<label class="compact-qty"><span class="sr-only">數量</span><input type="number" min="1" max="99" step="1" data-qty="'+esc(x.key)+'" value="'+x.qty+'" aria-label="'+esc(x.item.name)+'數量"></label><button type="button" class="text-button compact-remove" data-remove="'+esc(x.key)+'" aria-label="移除'+esc(x.item.name)+'">×</button>';
+  const primary=rows.find(x=>x.key===slot.key);
+  return (slot.key==='cpu'?'<h3>主機零件</h3>':slot.key==='os'?'<h3>作業系統與周邊（可留空）</h3>':'')+
+   '<details class="simple-slot" data-part="'+slot.key+'" '+(!mobile.matches||expandedSlot===slot.key?'open':'')+'><summary class="simple-slot-title"><div><strong>'+esc(slot.title)+(rows.length?' <small>· '+rows.reduce((n,x)=>n+x.qty,0)+' 件</small>':'')+'</strong><span>'+esc(rows.length?rows.map(x=>facets.productLabel(x.item)+(x.qty>1?' × '+x.qty:'')).join('、'):'點開選擇')+'</span></div><span class="slot-toggle" aria-hidden="true"></span></summary>'+
+   '<div class="simple-slot-body"><div class="compact-picker"><select data-slot="'+slot.key+'" aria-label="選擇'+esc(slot.title)+'"><option value="">'+(items.length?'選擇商品 · '+items.length+' 項':'沒有符合商品')+'</option>'+visible.map(p=>option(p.id,chosen?.id,facets.productLabel(p)+' · '+money(p.price)+(p.id===chosen?.id&&!items.includes(p)?'（配單仍保留）':''))).join('')+'</select>'+
+   '<button type="button" class="compact-search '+(filtered?'has-filter':'')+'" data-advanced="'+slot.key+'" aria-label="'+esc(slot.title)+'進階搜尋" aria-expanded="'+active+'" aria-controls="advanced-'+slot.key+'" title="進階搜尋"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>'+
+   (primary?controls(primary):'')+(rows.length?'<button type="button" class="compact-add" data-add="'+slot.key+'" aria-label="再加一項'+esc(slot.title)+'" title="再加一項">＋</button>':'')+'</div>'+
+   (adding===slot.key?'<div class="small">加購模式：選擇商品後加入原配單。 <button type="button" class="text-button" data-cancel-add="'+slot.key+'">取消</button></div>':'')+
+   rows.filter(x=>x.key!==slot.key).map(x=>'<div class="chosen-row"><span>'+esc(facets.productLabel(x.item))+' · '+money(x.item.price)+'</span>'+controls(x)+'</div>').join('')+
+   '<div class="compact-advanced" id="advanced-'+slot.key+'" '+(active?'':'hidden')+'><div class="compact-advanced-head"><strong>進階搜尋 · '+esc(slot.title)+'</strong><button type="button" class="text-button" data-reset-filter="'+slot.key+'">清除條件</button></div><div class="compact-filter-grid"><label>型號／關鍵字<input type="search" data-local-query="'+slot.key+'" value="'+esc(f.query||'')+'" placeholder="例如：B760、27吋"></label><label>規格分類<select data-slot-filter="'+slot.key+'" aria-label="'+esc(slot.title)+'規格分類"><option value="">全部規格</option>'+categories.map(v=>option(v,f.category)).join('')+'</select></label><label>品牌<select data-brand-filter="'+slot.key+'" aria-label="'+esc(slot.title)+'品牌"><option value="">全部品牌</option>'+brands.map(v=>option(v,f.brand,facets.brandLabel(v))).join('')+'</select></label><label>最低價<input type="number" min="0" data-min-price="'+slot.key+'" value="'+esc(f.min||'')+'"></label><label>最高價<input type="number" min="0" data-max-price="'+slot.key+'" value="'+esc(f.max||'')+'"></label></div><p class="small muted">'+items.length+' 個符合商品'+(chosen&&!items.includes(chosen)?'；目前選擇不符合篩選，配單仍保留。':'')+'</p></div></div></details>';
  }).join('');
 }
 function renderSummary(){
@@ -54,14 +61,17 @@ function buildText(){
  const boxFee=deliveryOptions.fee(orderOptions);if(boxFee){text.push('空盒分箱運費｜'+money(boxFee));total+=boxFee;}text.push('',deliveryOptions.describe(orderOptions),'商品寄送運費另行確認。');
  text.push('','參考總價｜'+money(total),'','實際供貨與正式售價以 DK 最終確認為準。');return text.join('\n');
 }
-$('slotList').addEventListener('toggle',e=>{if(!mobile.matches||!e.target.matches('details[data-part]')||!e.target.isConnected)return;if(e.target.open){expandedSlot=e.target.dataset.part;for(const d of $('slotList').querySelectorAll('details[open]'))if(d!==e.target)d.open=false;}else if(expandedSlot===e.target.dataset.part)expandedSlot=null;},true);
+$('slotList').addEventListener('toggle',e=>{if(!e.target.matches('details[data-part]')||!e.target.isConnected)return;if(!mobile.matches){if(!e.target.open)e.target.open=true;return;}if(e.target.open){expandedSlot=e.target.dataset.part;for(const d of $('slotList').querySelectorAll('details[open]'))if(d!==e.target)d.open=false;}else if(expandedSlot===e.target.dataset.part)expandedSlot=null;},true);
 $('slotList').addEventListener('change',e=>{const qty=e.target.dataset.qty;if(qty){if(!validQty(e.target.value)){render();return;}if(qty in selectedIds)quantities[qty]=Number(e.target.value);else{const x=extras.find(x=>x.key===qty);if(x)x.qty=Number(e.target.value);}save();render();return;}
- const category=e.target.dataset.slotFilter,brand=e.target.dataset.brandFilter;if(category){expandedSlot=category;filters[category]={category:e.target.value,brand:''};renderSlots();return;}if(brand){expandedSlot=brand;filters[brand].brand=e.target.value;renderSlots();return;}
- const s=e.target.dataset.slot;if(!s)return;if(e.target.value){if(adding===s){extras.push({key:'extra-'+crypto.randomUUID(),slot:s,id:e.target.value,qty:1});adding=null;}else selectedIds[s]=e.target.value;}else if(adding!==s)delete selectedIds[s];expandedSlot=mobile.matches?null:s;save();render();if(mobile.matches)$('slotList').querySelector('[data-part="'+s+'"] summary')?.focus({preventScroll:true});});
-$('slotList').addEventListener('click',e=>{const add=e.target.closest('[data-add]');if(add){adding=add.dataset.add;expandedSlot=adding;renderSlots();return;}const b=e.target.closest('[data-remove]');if(!b)return;const key=b.dataset.remove;if(key in selectedIds){delete selectedIds[key];delete quantities[key];}else extras=extras.filter(x=>x.key!==key);save();render();});
-mobile.addEventListener('change',()=>{expandedSlot=null;render();});
+ const category=e.target.dataset.slotFilter,brand=e.target.dataset.brandFilter;if(category){expandedSlot=category;filters[category]={...filters[category],category:e.target.value,brand:''};renderSlots();return;}if(brand){expandedSlot=brand;filters[brand].brand=e.target.value;renderSlots();return;}
+ for(const [attr,field] of [['minPrice','min'],['maxPrice','max']]){const key=e.target.dataset[attr];if(key){filters[key][field]=e.target.value.trim();renderSlots();return;}}
+ const s=e.target.dataset.slot;if(!s)return;if(e.target.value){if(adding===s){extras.push({key:'extra-'+crypto.randomUUID(),slot:s,id:e.target.value,qty:1});adding=null;}else selectedIds[s]=e.target.value;}else if(adding!==s)delete selectedIds[s];expandedSlot=mobile.matches?null:s;advancedSlot=null;save();render();if(mobile.matches)$('slotList').querySelector('[data-part="'+s+'"] summary')?.focus({preventScroll:true});});
+$('slotList').addEventListener('click',e=>{const advanced=e.target.closest('[data-advanced]');if(advanced){const key=advanced.dataset.advanced;advancedSlot=advancedSlot===key?null:key;expandedSlot=key;renderSlots();$('slotList').querySelector('[data-advanced="'+key+'"]')?.focus({preventScroll:true});return;}const reset=e.target.closest('[data-reset-filter]');if(reset){filters[reset.dataset.resetFilter]={category:'',brand:''};renderSlots();return;}const cancel=e.target.closest('[data-cancel-add]');if(cancel){adding=null;renderSlots();return;}const add=e.target.closest('[data-add]');if(add){adding=add.dataset.add;expandedSlot=adding;renderSlots();return;}const b=e.target.closest('[data-remove]');if(!b)return;const key=b.dataset.remove;if(key in selectedIds){delete selectedIds[key];delete quantities[key];}else extras=extras.filter(x=>x.key!==key);save();render();});
+mobile.addEventListener('change',()=>{expandedSlot=null;advancedSlot=null;render();});
+let localFilterTimer;
+$('slotList').addEventListener('input',e=>{const t=e.target,key=t.dataset.localQuery;if(!key)return;filters[key].query=t.value;clearTimeout(localFilterTimer);localFilterTimer=setTimeout(()=>{if(!t.isConnected)return;const focused=document.activeElement===t,pos=t.selectionStart;renderSlots();if(focused){const next=$('slotList').querySelector('[data-local-query="'+key+'"]');next?.focus({preventScroll:true});next?.setSelectionRange(pos,pos);}},220);});
 $('partSearch').addEventListener('input',e=>{query=e.target.value.trim();renderSlots();});
-$('clearBuild').onclick=()=>{if(!lines().length||confirm('確定清空目前配單？')){selectedIds={};extras=[];quantities={};filters={};adding=null;expandedSlot=null;orderOptions=deliveryOptions.normalize({});save();render();}};
+$('clearBuild').onclick=()=>{if(!lines().length||confirm('確定清空目前配單？')){selectedIds={};extras=[];quantities={};filters={};adding=null;expandedSlot=null;advancedSlot=null;orderOptions=deliveryOptions.normalize({});save();render();}};
 $('copyBuild').onclick=async()=>{try{await navigator.clipboard.writeText(buildText());$('actionStatus').textContent='配單已複製。';}catch(_){$('actionStatus').textContent='瀏覽器無法自動複製，請使用列印功能。';}};
 $('printBuild').onclick=()=>window.print();
 for(const id of ['retainBoxes','fulfillmentPreference'])$(id).addEventListener('change',()=>{orderOptions=deliveryOptions.normalize({retain_boxes:$('retainBoxes').value==='yes',fulfillment_preference:$('fulfillmentPreference').value});save();renderSummary();});
