@@ -8,7 +8,7 @@ assert(builder.includes("builder_submissions"),"public submission endpoint missi
 assert(builder.includes("DK-BUILD-"),"build number missing");
 assert(admin.includes("matchBuilderLineToInventory"),"inventory match missing");
 assert(admin.includes('fulfillment_type:"procurement"'),"procurement fallback missing");
-assert(admin.includes("dk_pending_builder_submission_v1"),"conversion link missing");
+assert(admin.includes("pendingBuilderSubmission"),"conversion link missing");
 assert(admin.includes('stage7SetBuilderSubmissionStatus(builderLink.id,"converted",savedId)'),"conversion completion missing");
 assert(po.includes("S/N 有重複"),"serial duplicate guard missing");
 assert(po.includes("serials_registered") && fs.readFileSync("shared.js","utf8").includes("backoffice_receive_scanned_purchase"),"atomic serial persistence missing");

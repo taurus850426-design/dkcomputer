@@ -67,7 +67,7 @@ function orderSetup({fail=false,delayed=false}={}){
  w.DK={getOrders:()=>[],createOrder:async()=>{writes++;if(delayed)await new Promise(r=>resolve=r);return fail?{ok:false,error:'網路中斷'}:{ok:true,data:{id:'saved-order'}};}};
  const doc=w.document;doc.getElementById('orderNo').value='ORD-TEST';doc.getElementById('orderSalesType').value='整機';doc.getElementById('orderCustomerSource').value=[...doc.getElementById('orderCustomerSource').options].find(o=>o.value).value;
  const source=read('admin3.js'),a=source.indexOf('    let orderEditorGeneration = 0;'),b=source.indexOf('    const orderReceivedAmountEl',a),c=source.indexOf('    async function saveV2Order()'),d=source.indexOf('    makeSearchableItemSelect("orderLineItem"',c);
- w.eval('const orderForm=document.getElementById("orderForm"),orderMsg=document.getElementById("orderMsg"),orderReceivedAmountEl=document.getElementById("orderReceivedAmount");let editingV2OrderId=null,editingV2OrderVersion=null,orderLineItems=[];const DK=window.DK;const requirePerm=()=>true,clearPendingCustomerOrderLink=()=>{},v2Show=(el,m)=>{el.hidden=false;el.textContent=m},v2Hide=el=>{el.hidden=true},auditAction=()=>{},showSyncToast=()=>{},renderV2Orders=()=>{},renderV2Items=()=>{},renderV2Reports=()=>{},loadCustomerRecords=()=>[],crNormalize=x=>x,saveCustomerRecords=()=>{},saveCustomerRecordToCloud=()=>Promise.resolve(),safeParse=(v,f)=>v?JSON.parse(v):f,PENDING_CUSTOMER_ORDER_LINK_KEY="test";'+source.slice(a,b)+source.slice(c,d)+'window.orderTest={guard:orderGuard,save:saveV2Order,fill:()=>{orderLineItems=[{name:"CPU",category:"處理器",qty:1,unit_price:100,fulfillment_type:"service"}];document.getElementById("orderTotalSale").value="100"}};');
+ w.eval('const orderForm=document.getElementById("orderForm"),orderMsg=document.getElementById("orderMsg"),orderReceivedAmountEl=document.getElementById("orderReceivedAmount");let editingV2OrderId=null,editingV2OrderVersion=null,orderLineItems=[];const DK=window.DK;const requirePerm=()=>true,clearPendingCustomerOrderLink=()=>{},v2Show=(el,m)=>{el.hidden=false;el.textContent=m},v2Hide=el=>{el.hidden=true},auditAction=()=>{},showSyncToast=()=>{},showCenterToast=()=>{},loadBuilderSubmissions=async()=>{},renderV2Orders=()=>{},renderV2Items=()=>{},renderV2Reports=()=>{},loadCustomerRecords=()=>[],crNormalize=x=>x,saveCustomerRecords=()=>{},saveCustomerRecordToCloud=()=>Promise.resolve(),safeParse=(v,f)=>v?JSON.parse(v):f,PENDING_CUSTOMER_ORDER_LINK_KEY="test";'+source.slice(a,b)+source.slice(c,d)+'window.orderTest={guard:orderGuard,save:saveV2Order,close:closeOrderEditor,setBuilder:id=>{pendingBuilderSubmission={id}},fill:()=>{orderLineItems=[{name:"CPU",category:"處理器",qty:1,unit_price:100,fulfillment_type:"service"}];document.getElementById("orderTotalSale").value="100"}};');
  w.orderTest.guard.clean();w.orderTest.fill();doc.getElementById('orderCustomer').value='客戶';
  const nav=doc.createElement('button');nav.dataset.tab='purchase';doc.body.append(nav);let navigations=0;nav.onclick=()=>navigations++;
  return {dom,w,nav,api:w.orderTest,writes:()=>writes,navCount:()=>navigations,resolve:()=>resolve()};
@@ -83,4 +83,32 @@ test('real order save acknowledgement permits one navigation and clears the draf
 });
 test('changes entered during order saving remain unsaved and prevent leaving',async()=>{
  const s=orderSetup({delayed:true}),promise=s.api.save();s.w.document.getElementById('orderCustomer').value='儲存中新增的內容';s.resolve();assert.equal(await promise,false);assert.equal(s.api.guard.dirty(),true);assert.equal(s.w.document.getElementById('orderForm').hidden,false);assert.match(s.w.document.getElementById('orderMsg').textContent,/尚未儲存/);s.dom.window.close();
+});
+
+test('builder draft links to the saved order after validation and never leaks to a different order', async () => {
+ const s = orderSetup();
+ try {
+  const calls = [];
+  s.w.stage7SetBuilderSubmissionStatus = async (...args) => { calls.push(args); return {ok:true}; };
+  const source = s.w.document.getElementById('orderCustomerSource');
+  const originalSource = source.value;
+  source.value = '';
+  s.api.setBuilder('builder-test');
+  await s.api.save();
+  assert.equal(s.writes(), 0);
+  assert.equal(s.w.document.activeElement, source);
+  assert.deepEqual(calls, []);
+  source.value = originalSource;
+  assert.equal(await s.api.save(), true);
+  assert.deepEqual(calls, [['builder-test', 'converted', 'saved-order']]);
+ } finally { s.dom.window.close(); }
+ const other = orderSetup();
+ try {
+  other.w.stage7SetBuilderSubmissionStatus = async () => { throw new Error('unrelated order must never link'); };
+  other.api.setBuilder('abandoned');
+  other.api.close();
+  await other.api.save();
+  assert.equal(other.writes(), 1);
+  assert.doesNotMatch(other.w.document.getElementById('orderMsg').textContent, /配單草稿/);
+ } finally { other.dom.window.close(); }
 });
