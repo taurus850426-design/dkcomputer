@@ -738,7 +738,7 @@
     const sel = el("poManualVendor");
     if (!sel) return;
     const list = (bridge().getVendors && bridge().getVendors()) || [];
-    sel.innerHTML = '<option value="">請選擇廠商</option>' + list.map(function (v) {
+    sel.innerHTML = '<option value="">暫不指定廠商</option>' + list.map(function (v) {
       return '<option value="' + esc(v) + '">' + esc(v) + "</option>";
     }).join("");
   }
@@ -1100,7 +1100,7 @@
       const age = ageLabel(d);
       const hasQuote = itemPrice(it) != null;
       const tip = !itemVendor(it)
-        ? '<span class="badge danger">未選廠商</span>'
+        ? (hasQuote ? '<span class="badge danger">未選廠商</span>' : '<span class="badge warn">等待報價・未指定廠商</span>')
         : (!hasQuote
           ? '<span class="badge warn">等待報價</span>'
           : (d != null && d > 30
@@ -1586,7 +1586,6 @@
     const requestText = String((el("poRequestText") && el("poRequestText").value) || "").trim();
     const qty = Math.max(1, Math.floor(Number((el("poItemQty") && el("poItemQty").value) || 1)));
     if (!requestText) return showMsg("請填需求規格");
-    if (!vendor) return showMsg("請選擇廠商");
 
     const item = normalizeItem({
       id: uid("poi"),

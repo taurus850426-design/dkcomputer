@@ -43,3 +43,31 @@ test('three new quotes can be compared and adopted in the same open modal',async
    assert.equal(s.modal().hidden,true);
  } finally { s.dom.window.close(); }
 });
+
+test('a draft can add and save an unassigned waiting-quote item, but cannot mark it ordered', async () => {
+  const s = setup();
+  try {
+    const w = s.w;
+    w.eval(read('purchase-orders.js').replace(/\}\)\(\);\s*$/, 'window.manualTest={set:o=>currentOrder=normalizeOrder(o),get:()=>currentOrder,add:addManualItem,fill:fillManualVendorSelect,metadata:readEditorMetaIntoCurrent};})();'));
+    w.manualTest.set({ id: 'draft', status: 'draft', items: [] });
+    const el = id => w.document.getElementById(id);
+    w.manualTest.fill();
+    el('poRequestText').value = 'Montech XR 黑';
+    el('poItemQty').value = '3';
+    w.manualTest.add();
+    const [item] = w.manualTest.get().items;
+    assert.equal(item.selectedVendor, '');
+    assert.equal(item.quantity, 3);
+    assert.equal(item.quoteStatus, 'pending');
+    assert.match(el('poItemsTbody').textContent, /等待報價・未指定廠商/);
+    if (!el('poStatus').querySelector('[value="draft"]')) el('poStatus').add(new w.Option('編輯中', 'draft'));
+    if (!el('poStatus').querySelector('[value="ordered"]')) el('poStatus').add(new w.Option('已叫貨', 'ordered'));
+    el('poStatus').value = 'draft';
+    assert.equal(w.manualTest.metadata(), true);
+    el('poStatus').value = 'ordered';
+    assert.equal(w.manualTest.metadata(), false);
+    assert.equal(w.manualTest.get().status, 'draft');
+  } finally {
+    s.dom.window.close();
+  }
+});
