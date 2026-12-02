@@ -7118,6 +7118,7 @@
     let editingManualOrderLineIndex = -1;
     let orderEditorGeneration = 0;
     let pendingShopOrder = null;
+    let pendingBuilderSubmission = null;
     const orderDraftFields = ["orderNo", "orderDate", "orderCustomer", "orderCustomerPhone", "orderCustomerLine", "orderSalesType", "orderCustomerSource", "orderTotalSale", "orderShipping", "orderDiscount", "orderCogs", "orderStatus", "orderPaymentStatus", "orderPayment", "orderReceivedAmount", "orderPaymentDate", "orderPaymentReference", "orderDeliveryStatus", "orderDeliveredAt", "orderDeliveryNote", "orderQuoteNote"];
     orderDraftFields.push("orderDepositAmount");
     function pendingOrderLine() {
@@ -7125,6 +7126,9 @@
     }
     function closeOrderEditor() {
       pendingShopOrder = null;
+      pendingBuilderSubmission = null;
+      const builderNotice = document.getElementById("orderBuilderSource");
+      if (builderNotice) builderNotice.hidden = true;
       document.getElementById("shopOrderSourceBanner")?.remove();
       orderEditorGeneration++;
       if (orderForm) orderForm.hidden = true;
@@ -7301,20 +7305,41 @@
       return exact||null;
     }
     function convertBuilderSubmissionToOrder(id){
-      const row=builderSubmissionRows.find(x=>String(x.id)===String(id)); if(!row)return;
-      const p=row.payload||{},items=Array.isArray(p.items)?p.items:[];
+      const row=builderSubmissionRows.find(x=>String(x.id)===String(id)); if(!row || !["new","reviewing"].includes(row.status || "new")) return;
+      if (!requirePerm("orders")) return;
+      if (orderGuard?.dirty() || document.getElementById("orderSave")?.dataset.saving === "1") {
+        orderForm?.scrollIntoView?.({ block: "start" });
+        return showCenterToast("請先儲存或關閉目前編輯中的訂單，再轉入其他配單。", "warning");
+      }
+      const p = row.payload || {};
+      const items = Array.isArray(p.items) ? p.items.filter(line => line?.line_key !== "box_shipping" && line?.name) : [];
+      if (!items.length) return showCenterToast("這筆配單沒有可帶入的零件。", "warning");
       openV2OrderEditor(null);
-      orderLineItems=items.filter(line=>line.line_key!=='box_shipping').map((line,idx)=>{
+      const assignedStock = new Map();
+      orderLineItems=items.map((line,idx)=>{
         const stock=matchBuilderLineToInventory(line),qty=Math.max(1,Number(line.qty)||1),price=Number(line.unit_price)||0;
-        if(stock&&Number(stock.qty_on_hand)>=qty) return {line_key:String(line.line_key||("builder_"+idx)),fulfillment_type:"inventory",item_id:stock.id,sku:stock.sku,name:stock.name,spec:stock.spec||"",category:String(stock.category||line.category||""),qty,unit_price:price,quote_unit_price:price,cost_unit:canPerm("viewCost")?(Number(stock.cost_unit)||0):undefined};
+        const assigned = assignedStock.get(stock?.id) || 0;
+        if (stock && Number(stock.qty_on_hand) >= assigned + qty) {
+          assignedStock.set(stock.id, assigned + qty);
+          return {line_key:String(line.line_key||("builder_"+idx)),fulfillment_type:"inventory",item_id:stock.id,sku:stock.sku,name:stock.name,spec:stock.spec||"",category:String(stock.category||line.category||""),qty,unit_price:price,quote_unit_price:price,cost_unit:canPerm("viewCost")?(Number(stock.cost_unit)||0):undefined};
+        }
         return {line_key:String(line.line_key||("builder_"+idx)),fulfillment_type:"procurement",item_id:null,sku:"",name:String(line.name||""),spec:"",category:String(line.category||""),qty,unit_price:price,quote_unit_price:price,cost_unit:0,preferred_vendor:"",builder_product_id:String(line.product_id||"")};
       });
       const shipping=document.getElementById("orderShipping");if(shipping)shipping.value=String(window.DKBuilderOrderOptions?.fee(p)||0);
       const sales=document.getElementById("orderSalesType");if(sales)sales.value="整機";
       const note=document.getElementById("orderQuoteNote");if(note)note.value="來源配單："+String(row.build_no||"")+"\n"+(window.DKBuilderOrderOptions?.describe(p)||"");
-      try{sessionStorage.setItem("dk_pending_builder_submission_v1",JSON.stringify({id:row.id,buildNo:row.build_no}));}catch(_){}
-      renderOrderLineTbody();updateOrderTotalsFromLines();
-      if(orderMsg){orderMsg.hidden=false;orderMsg.textContent="已帶入 "+row.build_no+"。有庫存的品項已標為「現有庫存」，不足或無法精準對應的品項已標為「需要採購」；請核對客戶資料後儲存正式訂單。";}
+      pendingBuilderSubmission = { id: row.id };
+      renderOrderLineTbody();
+      updateOrderTotalsFromLines();
+      const notice = document.getElementById("orderBuilderSource");
+      const stocked = orderLineItems.filter(line => line.fulfillment_type === "inventory").length;
+      if (notice) {
+        notice.textContent = "已帶入 " + row.build_no + "｜現有庫存 " + stocked + " 項，需採購 " + (orderLineItems.length - stocked) + " 項。請填客戶姓名和來源、核對品項後，按「儲存訂單」。";
+        notice.hidden = false;
+      }
+      orderForm?.scrollIntoView?.({ block: "start" });
+      document.getElementById("orderCustomer")?.focus?.({ preventScroll: true });
+      showCenterToast("配單已帶入訂單編輯，請核對後儲存。", "success");
     }
     document.getElementById("builderSubmissionsRefresh")?.addEventListener("click",()=>loadBuilderSubmissions());
     document.getElementById("builderSubmissionsList")?.addEventListener("click",async(e)=>{
@@ -7883,6 +7908,9 @@
 
     function openV2OrderEditor(id) {
       pendingShopOrder = null;
+      pendingBuilderSubmission = null;
+      const builderNotice = document.getElementById("orderBuilderSource");
+      if (builderNotice) builderNotice.hidden = true;
       document.getElementById("shopOrderSourceBanner")?.remove();
       orderEditorGeneration++;
       editingV2OrderId = id || null;
@@ -8031,7 +8059,6 @@
           if (row.environment !== "live" || !["awaiting_payment","payment_review","paid"].includes(row.status)) return false;
           openV2OrderEditor(null);
           pendingShopOrder = { id: row.id, version: row.updated_at };
-          try { sessionStorage.removeItem("dk_pending_builder_submission_v1"); } catch (_) {}
           const set = (id,v) => { const el=document.getElementById(id); if(el)el.value=v; };
           set("orderCustomer",row.customer?.name || ""); set("orderCustomerPhone",row.customer?.phone || "");
           set("orderSalesType","整機"); set("orderCustomerSource","其他"); set("orderStatus","confirmed");
@@ -8302,6 +8329,7 @@
       let savedOk = false;
       const wasEditing = !!editingV2OrderId;
       const savingGeneration = orderEditorGeneration;
+      const builderLink = wasEditing ? null : pendingBuilderSubmission;
       const savingSnapshot = orderGuard?.snapshot();
       try {
         if (saveBtn) {
@@ -8318,7 +8346,10 @@
         const salesType = String(document.getElementById("orderSalesType")?.value || "").trim();
         const customerSource = String(document.getElementById("orderCustomerSource")?.value || "").trim();
         if (!salesType) return v2Show(orderMsg, "請選擇銷售類型");
-        if (!customerSource) return v2Show(orderMsg, "請選擇客戶來源");
+        if (!customerSource) {
+          if (builderLink) document.getElementById("orderCustomerSource")?.focus?.();
+          return v2Show(orderMsg, "請選擇客戶來源");
+        }
         orderLineItems = (Array.isArray(orderLineItems) ? orderLineItems : []).filter((line) => line && typeof line === "object");
         const missingCategory = orderLineItems.find((line) => !String(line.category || "").trim() && !line.historical_missing);
         if (missingCategory) return v2Show(orderMsg, "訂單品項「" + String(missingCategory.name || missingCategory.spec || "未命名品項") + "」尚未選擇品類");
@@ -8452,18 +8483,18 @@
           }
         }
         auditAction(editingV2OrderId ? "編輯訂單" : "新增訂單", savedId);
-        if (!wasEditing && savedId) {
-          let builderLink=null;
-          try { builderLink=safeParse(sessionStorage.getItem("dk_pending_builder_submission_v1"),null); } catch (_) {}
-          if (builderLink?.id && typeof window.stage7SetBuilderSubmissionStatus==="function") {
-            const linked=await window.stage7SetBuilderSubmissionStatus(builderLink.id,"converted",savedId);
-            if(linked?.ok){ try{sessionStorage.removeItem("dk_pending_builder_submission_v1");}catch(_){} loadBuilderSubmissions().catch(()=>{}); }
-            else v2Show(orderMsg,"訂單已建立，但配單草稿尚未標記完成；請勿重複轉單，重新整理後核對。");
-          }
+        let builderLinkWarning = "";
+        if (builderLink?.id && savedId) {
+          const linked = await Promise.resolve()
+            .then(() => window.stage7SetBuilderSubmissionStatus(builderLink.id,"converted",savedId))
+            .catch(() => null);
+          if (pendingBuilderSubmission === builderLink) pendingBuilderSubmission = null;
+          if (linked?.ok) loadBuilderSubmissions().catch(() => {});
+          else builderLinkWarning = " 訂單已建立，但配單草稿尚未標成已轉單。請先核對已建立的訂單，避免重複轉單。";
         }
         if (res.refreshFailed) {
           if (!editingV2OrderId && savedId) editingV2OrderId = savedId;
-          v2Show(orderMsg, res.error || "訂單已寫入，但畫面重新載入失敗。請重新整理頁面，不要再按一次儲存。");
+          v2Show(orderMsg, (res.error || "訂單已寫入，但畫面重新載入失敗。請重新整理頁面，不要再按一次儲存。") + builderLinkWarning);
           return;
         }
         orderGuard?.clean(savingSnapshot);
@@ -8505,11 +8536,12 @@
           return false;
         }
         const savedMessage = (wasEditing ? "訂單已更新。" : "訂單已新增。") +
-          (purchaseSynced ? " 叫貨單已同步。" : "") + quoteNoteWarning + customerSourceWarning + operationsWarning + purchaseWarning;
+          (purchaseSynced ? " 叫貨單已同步。" : "") + quoteNoteWarning + customerSourceWarning + operationsWarning + purchaseWarning + builderLinkWarning;
         v2Show(orderMsg, savedMessage);
         if (!wasEditing && !["lost","cancelled"].includes(payload.status)) tryUpdateLinkedCustomerStatus(payload.status);
         else clearPendingCustomerOrderLink();
         if (purchaseWarning || quoteNoteWarning || customerSourceWarning || operationsWarning) showCenterToast(savedMessage, "error");
+        else if (builderLinkWarning) showCenterToast(savedMessage, "warning");
         else if (purchaseSynced) showCenterToast(savedMessage, "success");
         else showSyncToast({ ok: true }, "訂單");
         renderV2Orders();
