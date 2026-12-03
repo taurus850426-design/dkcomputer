@@ -61,13 +61,15 @@
   }
   function summarize(lines,options,formalCost,revenue){
     const rows=lines.map(line=>({line,...resolve(line,options),qty:Number(line.qty)}));
-    const unknown=rows.filter(r=>r.unit===null||!pos(r.qty)).length;
+    const pricedRows=rows.filter(r=>r.unit!==null&&pos(r.qty));
+    const unknown=rows.length-pricedRows.length;
+    const knownSubtotal=pricedRows.length?pricedRows.reduce((sum,r)=>sum+r.unit*r.qty,0):null;
     const pending=rows.some(r=>r.source!=='actual');
     const actual=rows.reduce((sum,r)=>sum+(r.source==='actual'&&pos(r.qty)?r.unit*r.qty:0),0);
     const override=pending&&Math.abs(Number(formalCost)-actual)>.01;
-    const total=!rows.length||unknown||override?null:pending?rows.reduce((s,r)=>s+r.unit*r.qty,0):Number(formalCost);
+    const total=!rows.length||unknown||override?null:pending?knownSubtotal:Number(formalCost);
     const profit=total===null?null:Number(revenue)-total;
-    return {rows,unknown,pending,override,total,profit,margin:profit!==null&&revenue>0?profit/revenue*100:null};
+    return {rows,unknown,knownSubtotal,pending,override,total,profit,margin:profit!==null&&revenue>0?profit/revenue*100:null};
   }
   function bind(w){
     const d=w.document,el=id=>d.getElementById(id);
@@ -127,6 +129,20 @@
           const cell=tr.insertCell(),badge=d.createElement('span');badge.className='badge '+({actual:'ok',quote:'',estimate:'warn',unknown:'warn'}[row.source]);badge.textContent={actual:'實際成本',quote:'參考報價',estimate:'預估成本',unknown:'待確認'}[row.source];cell.append(badge);
           const detail=d.createElement('div');detail.className='muted small';detail.textContent=row.detail;cell.append(detail);
         }
+        const footer=table.createTFoot().insertRow();
+        const label=d.createElement('th');
+        label.scope='row';
+        label.textContent=result.total===null?'目前可計算成本小計':result.pending?'預估成本總額':'整單成本總額';
+        footer.append(label);
+        const amount=footer.insertCell(),strong=d.createElement('strong');
+        const cost=result.total??result.knownSubtotal;
+        strong.textContent=cost===null?'—':money(cost);
+        amount.append(strong);
+        const statusCell=footer.insertCell();
+        const statusNotes=[];
+        if(result.unknown)statusNotes.push(result.unknown+' 項待確認，未計入');
+        if(result.override)statusNotes.push('整單成本與明細待核對');
+        statusCell.textContent=statusNotes.join('｜');
         const wrap=d.createElement('div');wrap.className='table-wrap';wrap.append(table);body.append(wrap);
       }
       if(result.pending){
