@@ -45,3 +45,42 @@ test('button retains quote permission guard and reports renderer errors',async()
  const source=read('admin3.js'),start=source.indexOf('    let quotePrintBusy = false;'),end=source.indexOf('    document.getElementById("orderQuoteDownload")',start);
  for(const allowed of [false,true]){const dom=new JSDOM('<button id="orderQuotePreview">列印報價單</button>'),doc=dom.window.document;let builds=0,message='';new Function('document','requirePerm','buildQuoteCanvas','v2Show','orderMsg','window',source.slice(start,end))(doc,()=>allowed,async()=>{builds++;throw Error('render failed');},(_,m)=>{message=m;},{},{});doc.getElementById('orderQuotePreview').click();await flush();assert.equal(builds,allowed?1:0);assert.equal(!!message,allowed);assert.equal(doc.getElementById('orderQuotePreview').disabled,false);dom.window.close();}
 });
+
+test('download and mobile share use only the latest item price selection', async () => {
+ const source = read('admin3.js');
+ const previewStart = source.indexOf('    const quoteModal = document.getElementById("quotePreviewModal")');
+ const printStart = source.indexOf('    let quotePrintBusy', previewStart);
+ const downloadStart = source.indexOf('    document.getElementById("orderQuoteDownload")', printStart);
+ const end = source.indexOf('    const expensesTbody', downloadStart);
+ for (const mobile of [false,true]) {
+  const dom = new JSDOM(read('admin.html'),{runScripts:'outside-only'});
+  try {
+   const doc = dom.window.document;
+   const pending = [], delivered = [];
+   const quoteData = {items:[{unit_price:4321}]};
+   const bind = new Function('document','File','requirePerm','collectQuoteDataFromForm','isMobileQuoteDevice','drawQuoteCanvas','quoteCanvasToBlob','quoteFilename','sharePreparedQuote','directDownloadQuoteBlob',source.slice(previewStart,printStart)+source.slice(downloadStart,end));
+   bind(doc,dom.window.File,()=>true,()=>quoteData,()=>mobile,(data,show)=>{
+    assert.equal(data.items[0].unit_price,4321);
+    return {show,toDataURL:()=>show?'shown':'hidden'};
+   },canvas=>new Promise(resolve=>pending.push(()=>resolve({show:canvas.show}))),()=> 'quote.png',(_,blob)=>delivered.push(blob.show),blob=>delivered.push(blob.show));
+   const el = id => doc.getElementById(id);
+   const download = el('quotePreviewDownload');
+   const toggle = el('quotePreviewShowPrices');
+   el('orderQuoteDownload').click();
+   assert.equal(el('quotePreviewModal').hidden,false);
+   assert.equal(toggle.checked,true);
+   toggle.click();
+   assert.equal(download.disabled,true);
+   download.click();
+   pending[1]();await flush();
+   pending[0]();await flush();
+   assert.equal(el('quotePreviewImg').getAttribute('src'),'hidden');
+   download.click();
+   assert.deepEqual(delivered,[false]);
+   toggle.click();
+   pending[2]();await flush();
+   download.click();
+   assert.deepEqual(delivered,[false,true]);
+  } finally { dom.window.close(); }
+ }
+});

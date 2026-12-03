@@ -8786,7 +8786,7 @@
       ctx.arcTo(x, y, x + w, y, rr);
       ctx.closePath();
     }
-    function drawQuoteCanvas(data) {
+    function drawQuoteCanvas(data, showItemPrices = true) {
       const W = 1080;
       const H = 1528;
       const padX = 54;
@@ -8802,7 +8802,7 @@
         purple: "#7057e8",
       };
       const items = Array.isArray(data.items) ? data.items : [];
-      const anyPrice = items.some((it) => Number(it.unit_price) > 0);
+      const anyPrice = showItemPrices && items.some((it) => Number(it.unit_price) > 0);
       const canvas = document.createElement("canvas");
       canvas.width = W;
       canvas.height = H;
@@ -8861,7 +8861,7 @@
           const qtySuffix = qty > 1 ? "  × " + qty : "";
           const lines = wrapSpec(String(it.title || "品項") + qtySuffix, titleW);
           const price = Number(it.unit_price);
-          const hasPrice = Number.isFinite(price) && price > 0;
+          const hasPrice = anyPrice && Number.isFinite(price) && price > 0;
           const rowH = Math.max(lines.length * titleLineH, categoryLines.length * titleLineH, hasPrice ? 29 : 0) + rowPad * 2;
           return { lines, categoryLines, hasPrice, priceText: hasPrice ? fmtQuoteMoney(price) : "", rowH };
         });
@@ -9080,11 +9080,6 @@
       setTimeout(() => URL.revokeObjectURL(url), 2500);
       return true;
     }
-    async function downloadQuoteCanvas(canvas, filename) {
-      const blob = await quoteCanvasToBlob(canvas);
-      if (!blob) throw new Error("圖片產生失敗");
-      directDownloadQuoteBlob(blob, filename);
-    }
     function isMobileQuoteDevice() {
       const ua = String(navigator.userAgent || "");
       return /Android|iPhone|iPad|iPod/i.test(ua)
@@ -9103,39 +9098,66 @@
       }
       directDownloadQuoteBlob(blob, filename);
     }
-    let lastQuoteCanvas = null;
-    let lastQuoteFilename = "";
-    let lastQuoteBlob = null;
-    let lastQuoteFile = null;
     const quoteModal = document.getElementById("quotePreviewModal");
     const quoteImg = document.getElementById("quotePreviewImg");
+    const quotePriceToggle = document.getElementById("quotePreviewShowPrices");
+    const quotePreviewDownload = document.getElementById("quotePreviewDownload");
+    const quotePreviewStatus = document.getElementById("quotePreviewStatus");
+    let quotePreviewData = null;
+    let preparedQuote = null;
+    let quotePreviewRevision = 0;
+
     function closeQuoteModal() {
+      quotePreviewRevision++;
+      quotePreviewData = null;
+      preparedQuote = null;
       if (quoteModal) quoteModal.hidden = true;
     }
-    async function openQuotePreview() {
-      const { canvas, filename } = await buildQuoteCanvas();
-      const blob = await quoteCanvasToBlob(canvas);
-      if (!blob) throw new Error("圖片產生失敗");
-      lastQuoteCanvas = canvas;
-      lastQuoteFilename = filename;
-      lastQuoteBlob = blob;
+
+    async function renderQuotePreview() {
+      const data = quotePreviewData;
+      if (!data || !quoteModal || !quoteImg || !quotePreviewDownload || !quotePreviewStatus) return;
+      const revision = ++quotePreviewRevision;
+      const showItemPrices = quotePriceToggle?.checked !== false;
+      preparedQuote = null;
+      quotePreviewDownload.disabled = true;
+      quoteImg.style.display = "none";
+      quotePreviewStatus.hidden = false;
+      quotePreviewStatus.textContent = "正在產生報價單…";
       try {
-        lastQuoteFile = new File([blob], filename, { type: "image/png" });
-      } catch (_) {
-        lastQuoteFile = null;
-      }
-      if (quoteImg) {
+        if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
+        if (revision !== quotePreviewRevision) return;
+        const canvas = drawQuoteCanvas(data, showItemPrices);
+        const blob = await quoteCanvasToBlob(canvas);
+        if (revision !== quotePreviewRevision) return;
+        if (!blob) throw new Error("圖片產生失敗");
+        const filename = quoteFilename(data);
+        let file = null;
+        try { file = new File([blob], filename, { type: "image/png" }); } catch (_) {}
         quoteImg.src = canvas.toDataURL("image/png");
         quoteImg.alt = filename;
+        quoteImg.style.display = "";
+        quotePreviewStatus.hidden = true;
+        quotePreviewStatus.textContent = "";
+        preparedQuote = { blob, filename, file };
+        quotePreviewDownload.disabled = false;
+      } catch (error) {
+        if (revision === quotePreviewRevision) {
+          quotePreviewStatus.textContent = "報價單圖片產生失敗：" + String(error?.message || error);
+        }
       }
-      const previewDownload = document.getElementById("quotePreviewDownload");
-      if (previewDownload) previewDownload.textContent = isMobileQuoteDevice() ? "分享／儲存圖片" : "下載圖片";
-      if (quoteModal) quoteModal.hidden = false;
     }
-    document.getElementById("orderEditorQuotePreview")?.addEventListener("click", () => {
-      if (!requirePerm("quoteImage")) return;
-      openQuotePreview().catch(e => v2Show(orderMsg, "報價單圖片產生失敗：" + String(e?.message || e)));
-    });
+
+    function openQuotePreviewFromEditor() {
+      if (!requirePerm("quoteImage") || !quoteModal) return;
+      quotePreviewData = collectQuoteDataFromForm();
+      if (quotePriceToggle) quotePriceToggle.checked = true;
+      if (quotePreviewDownload) quotePreviewDownload.textContent = isMobileQuoteDevice() ? "分享／儲存圖片" : "下載圖片";
+      quoteModal.hidden = false;
+      renderQuotePreview();
+    }
+    quotePriceToggle?.addEventListener("change", renderQuotePreview);
+    document.getElementById("orderEditorQuotePreview")?.addEventListener("click", openQuotePreviewFromEditor);
     let quotePrintBusy = false;
     document.getElementById("orderQuotePreview")?.addEventListener("click", async () => {
       if (!requirePerm("quoteImage") || quotePrintBusy) return;
@@ -9153,28 +9175,12 @@
         if (button) { button.disabled = false; button.textContent = "列印報價單"; }
       }
     });
-    document.getElementById("orderQuoteDownload")?.addEventListener("click", () => {
-      if (!requirePerm("quoteImage")) return;
-      if (isMobileQuoteDevice()) {
-        openQuotePreview().catch((e) => v2Show(orderMsg, "報價單圖片產生失敗：" + String(e?.message || e || "未知錯誤")));
-        return;
-      }
-      buildQuoteCanvas()
-        .then(({ canvas, filename }) => downloadQuoteCanvas(canvas, filename))
-        .catch((e) => v2Show(orderMsg, "報價單下載失敗：" + String(e?.message || e || "未知錯誤")));
-    });
-    document.getElementById("quotePreviewDownload")?.addEventListener("click", () => {
-      const filename = lastQuoteFilename || "DK-報價單.png";
-      if (isMobileQuoteDevice() && lastQuoteBlob) {
-        sharePreparedQuote(lastQuoteFile, lastQuoteBlob, filename);
-        return;
-      }
-      if (lastQuoteBlob) {
-        directDownloadQuoteBlob(lastQuoteBlob, filename);
-        return;
-      }
-      if (lastQuoteCanvas) downloadQuoteCanvas(lastQuoteCanvas, filename).catch(() => {});
-      else openQuotePreview().catch(() => {});
+    document.getElementById("orderQuoteDownload")?.addEventListener("click", openQuotePreviewFromEditor);
+    quotePreviewDownload?.addEventListener("click", () => {
+      if (!preparedQuote || quoteModal?.hidden || !requirePerm("quoteImage")) return;
+      const { blob, filename, file } = preparedQuote;
+      if (isMobileQuoteDevice()) sharePreparedQuote(file, blob, filename);
+      else directDownloadQuoteBlob(blob, filename);
     });
     document.getElementById("quotePreviewClose")?.addEventListener("click", closeQuoteModal);
     document.getElementById("quotePreviewClose2")?.addEventListener("click", closeQuoteModal);
