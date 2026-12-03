@@ -52,6 +52,17 @@ test('real editor UI only shows estimates to admin, settings are saved separatel
   w.DKCategoryCost.render([base],0,20000,'negotiating');await tick();
   assert.match(d.getElementById('orderCostSummary').textContent,/預估毛利.*1,400/);
   assert.match(d.getElementById('orderCostBreakdown').textContent,/9,300/);
+  const footer=()=>d.querySelector('#orderCostBreakdown tfoot').textContent;
+  assert.match(footer(),/預估成本總額.*18,600/);
+  const unknown={...base,name:'SSD 未估價',category:'其他',qty:1};
+  w.DKCategoryCost.render([base,unknown],0,20000,'negotiating');
+  assert.match(footer(),/目前可計算成本小計.*18,600.*1 項待確認，未計入/);
+  assert.match(d.getElementById('orderGrossProfitDisplay').textContent,/暫不顯示毛利/);
+  w.DKCategoryCost.render([unknown],0,20000,'negotiating');
+  assert.match(footer(),/目前可計算成本小計.*—.*1 項待確認/);
+  w.DKCategoryCost.render([base],7000,20000,'negotiating');
+  assert.match(footer(),/目前可計算成本小計.*18,600.*整單成本與明細待核對/);
+  w.DKCategoryCost.render([base],0,20000,'negotiating');
   assert.equal(d.getElementById('orderCogs').value,'0');
   assert.equal(writes.length,0);
   const settings=d.getElementById('categoryCostSettings');settings.open=true;await tick();
@@ -63,6 +74,7 @@ test('real editor UI only shows estimates to admin, settings are saved separatel
   assert.equal(d.getElementById('orderCogs').value,'0');
   w.DKCategoryCost.render([{...base,cost_unit:9500}],19000,20000,'confirmed');
   assert.match(d.getElementById('orderCostSummary').textContent,/訂單毛利.*1,000/);
+  assert.match(footer(),/整單成本總額.*19,000/);
   admin=false;w.DKCategoryCost.render([base],0,20000,'negotiating');
   assert.equal(settings.hidden,true);assert.equal(d.getElementById('orderCostSummary').textContent,'');
  }finally{dom.window.close();}
@@ -109,6 +121,7 @@ test('desktop/mobile estimate stays in collapsed existing panel and expanded con
    assert.equal(await page.locator('#orderCostBreakdown').isVisible(),false);
    await page.locator('#orderEditorCosts > summary').click();
    assert.equal(await page.locator('#orderCostBreakdown').isVisible(),true);
+   assert.match(await page.locator('#orderCostBreakdown tfoot').innerText(),/預估成本總額[\s\S]*18,600/);
    assert.equal(await page.locator('#orderForm').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    assert.equal(await page.locator('#orderCogs').inputValue(),'0');
   }
