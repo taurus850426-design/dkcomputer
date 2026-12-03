@@ -21,3 +21,14 @@ test('oversized quotation rejects output instead of clipping requirements',()=>{
 test('empty notes keep quotation footer and optional item prices',()=>{
  const r=renderer();r.draw({items:items(2),note:'',originalTotal:6000,cashPrice:6000});assert.equal(r.draws.some(x=>x.text==='備註'),false);assert.equal(r.draws.filter(x=>x.text==='單價').length,1);assert.equal(r.draws.some(x=>x.text==='NT$ 0'),false);
 });
+test('hiding item prices omits prices from the canvas and keeps the totals, specs and quantities', () => {
+ const r = renderer();
+ const data = {items:[{category:'處理器',title:'CPU-test',qty:2,unit_price:4321}],originalTotal:8642,cashPrice:8000};
+ r.draw(data,false);
+ const texts = r.draws.map(x=>x.text);
+ assert.equal(texts.includes('單價'),false);
+ assert.equal(texts.includes('NT$ 4,321'),false);
+ assert.ok(texts.some(text=>text.includes('CPU-test') && text.includes('× 2')));
+ for (const text of ['原價','NT$ 8,642','現金優惠價','NT$ 8,000']) assert.ok(texts.includes(text));
+ assert.equal(data.items[0].unit_price,4321);
+});
