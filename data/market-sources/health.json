@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-04T01:59:39.964Z",
+  "attemptedAt": "2026-12-04T14:00:14.369Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6319,
-      "capturedAt": "2026-12-04T01:59:41.468Z",
+      "count": 6313,
+      "capturedAt": "2026-12-04T14:00:15.912Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
@@ -16,7 +16,7 @@
     "autobuy": {
       "ok": true,
       "count": 1935,
-      "capturedAt": "2026-12-04T01:59:53.770Z",
+      "capturedAt": "2026-12-04T14:00:28.244Z",
       "file": "autobuy.json.gz"
     }
   }
