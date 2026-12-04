@@ -2521,7 +2521,7 @@ function applyConfigToHomePage() {
   const heroTitle = document.getElementById("heroTitle");
   if (heroTitle) heroTitle.textContent = cfg.siteTitle;
   const isHomePage = document.body.classList.contains("home-page");
-  if (isHomePage && document.querySelector("title")) document.title = DEFAULT_CONFIG.siteTitle;
+  if (isHomePage && !document.title.trim()) document.title = DEFAULT_CONFIG.siteTitle;
 
   // 更新分享用 meta（LINE / FB 預覽用）：og:title / og:description / og:image
   try {
@@ -2533,11 +2533,11 @@ function applyConfigToHomePage() {
         ? fe.ogImageUrl.trim()
         : (cfg.shop && cfg.shop.photoUrl && cfg.shop.photoUrl.trim()) || "";
     const ogTitleMeta = document.querySelector('meta[property="og:title"]');
-    if (ogTitleMeta && isHomePage) ogTitleMeta.setAttribute("content", DEFAULT_CONFIG.frontend.ogTitle);
+    if (ogTitleMeta && isHomePage && !ogTitleMeta.content.trim()) ogTitleMeta.setAttribute("content", DEFAULT_CONFIG.frontend.ogTitle);
     const ogDescMeta = document.querySelector('meta[property="og:description"]');
-    if (ogDescMeta && isHomePage) ogDescMeta.setAttribute("content", DEFAULT_CONFIG.frontend.ogDescription);
+    if (ogDescMeta && isHomePage && !ogDescMeta.content.trim()) ogDescMeta.setAttribute("content", DEFAULT_CONFIG.frontend.ogDescription);
     const ogImgMeta = document.querySelector('meta[property="og:image"]');
-    if (ogImgMeta && ogImage) ogImgMeta.setAttribute("content", ogImage);
+    if (ogImgMeta && ogImage && (!isHomePage || !ogImgMeta.content.trim())) ogImgMeta.setAttribute("content", ogImage);
   } catch (e) {
     // 安全失敗：若 meta 標籤不存在就略過，不中斷其他設定
   }
