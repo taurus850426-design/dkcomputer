@@ -5988,6 +5988,8 @@
       return sku;
     }
 
+    const systemPartsEditor = window.DKSystemParts?.bind(document);
+
     function openV2ItemEditor(id, preset) {
       preset = preset && typeof preset === "object" ? preset : {};
       fillV2CategoryOptions();
@@ -6005,7 +6007,9 @@
         if (catSel) catSel.selectedIndex = -1;
       }
       const nameSpec = item ? ((item.name === item.spec || !String(item.spec || "").trim()) ? (item.name || item.spec || "") : [item.name, item.spec].filter(Boolean).join(" ").trim()) : (preset.name != null ? String(preset.name) : "");
-      set("itemName", nameSpec);
+      const structuredParts = window.DKSystemParts?.read(item?.spec) || [];
+      set("itemName", structuredParts.length ? (item.name || "") : nameSpec);
+      systemPartsEditor?.open(item);
       renderVendorSelect(item ? (item.vendor ?? "") : (preset.vendor ?? ""));
       set("itemCondition", item ? item.condition : "NEW");
       set("itemStatus", item ? item.status : "READY");
@@ -6416,11 +6420,17 @@
         return v || null;
       })();
       const category = getItemEditorField("itemCategory")?.value;
+      let systemSpec;
+      try {
+        systemSpec = systemPartsEditor?.encode();
+      } catch (error) {
+        return v2Show(itemMsg, error.message);
+      }
       const payload = {
         sku,
         category,
         name: nameSpec,
-        spec: nameSpec,
+        spec: systemSpec || nameSpec,
         vendor: String(getItemEditorField("itemVendor")?.value || "").trim(),
         condition: getItemEditorField("itemCondition")?.value || "USED",
         status: getItemEditorField("itemStatus")?.value || "READY",
@@ -8713,10 +8723,11 @@
       const shipping = parseFloat(document.getElementById("orderShipping")?.value) || 0;
       const discount = parseFloat(document.getElementById("orderDiscount")?.value) || 0;
       const saleRaw = parseFloat(document.getElementById("orderTotalSale")?.value);
-      const items = (orderLineItems || []).map((l) => {
+      const orderItems = (orderLineItems || []).map((l) => {
         const name = String(l.name || l.sku || "品項").trim();
         const spec = String(l.spec || "").trim();
-        const title = (!spec || spec === name) ? name : (name + " " + spec).trim();
+        const parts = window.DKSystemParts?.read(spec) || [];
+        const title = parts.length || !spec || spec === name ? name : (name + " " + spec).trim();
         let category = String(l.category || "").trim();
         if (!category) {
           const itemId = l.item_id ?? l.id;
@@ -8731,13 +8742,18 @@
         }
         return {
           title,
+          parts,
           category,
           qty: Number(l.qty) || 0,
           unit_price: Number(l.quote_unit_price ?? l.unit_price) || 0,
         };
       });
-      const linesSum = items.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unit_price) || 0), 0);
+      const linesSum = orderItems.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unit_price) || 0), 0);
       const sale = Number.isFinite(saleRaw) ? saleRaw : linesSum;
+      const items = orderItems.flatMap(({ parts, ...item }) => parts.length ? [
+        { ...item, unit_price: 0 },
+        ...parts.map(part => ({ title: part.name, category: part.category, qty: part.qty * item.qty, unit_price: 0 }))
+      ] : [item]);
       return {
         orderNo,
         date,
