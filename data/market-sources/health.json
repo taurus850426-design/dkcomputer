@@ -1,91 +1,22 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-08T11:52:09.998Z",
+  "attemptedAt": "2026-12-09T12:47:13.063Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6298,
-      "capturedAt": "2026-12-08T11:52:11.337Z",
+      "count": 6281,
+      "capturedAt": "2026-12-09T12:47:14.571Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
-      "ok": true,
-      "count": 1349,
-      "capturedAt": "2026-12-08T11:52:11.468Z",
-      "file": "sinya.json.gz",
-      "coverage": [
-        {
-          "category": "1",
-          "groupsFetched": 2,
-          "excludedGroups": 8,
-          "accepted": 6
-        },
-        {
-          "category": "2",
-          "groupsFetched": 11,
-          "excludedGroups": 3,
-          "accepted": 67
-        },
-        {
-          "category": "3",
-          "groupsFetched": 3,
-          "excludedGroups": 3,
-          "accepted": 73
-        },
-        {
-          "category": "105",
-          "groupsFetched": 4,
-          "excludedGroups": 0,
-          "accepted": 142
-        },
-        {
-          "category": "4",
-          "groupsFetched": 5,
-          "excludedGroups": 0,
-          "accepted": 49
-        },
-        {
-          "category": "5",
-          "groupsFetched": 13,
-          "excludedGroups": 4,
-          "accepted": 17
-        },
-        {
-          "category": "11",
-          "groupsFetched": 23,
-          "excludedGroups": 1,
-          "accepted": 109
-        },
-        {
-          "category": "150",
-          "groupsFetched": 27,
-          "excludedGroups": 2,
-          "accepted": 174
-        },
-        {
-          "category": "9",
-          "groupsFetched": 23,
-          "excludedGroups": 5,
-          "accepted": 181
-        },
-        {
-          "category": "8",
-          "groupsFetched": 34,
-          "excludedGroups": 1,
-          "accepted": 343
-        },
-        {
-          "category": "96",
-          "groupsFetched": 18,
-          "excludedGroups": 0,
-          "accepted": 188
-        }
-      ]
+      "ok": false,
+      "error": "sinya_insufficient_verified_prices",
+      "lastGoodRetained": true
     },
     "autobuy": {
       "ok": true,
-      "count": 1946,
-      "capturedAt": "2026-12-08T11:53:49.598Z",
+      "count": 1944,
+      "capturedAt": "2026-12-09T12:48:28.206Z",
       "file": "autobuy.json.gz"
     }
   }
