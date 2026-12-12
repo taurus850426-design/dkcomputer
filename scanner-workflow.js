@@ -40,7 +40,7 @@
     autoBusy=true;const token=generation,id=order.id,serial=queue.shift();feedback('正在核對 '+serial+'… 等待後台確認。');
     try{
       if(!validOrder()){failAuto('請先儲存目前訂單');return;}
-      const r=await window.stage7Rpc('backoffice_assembly_auto_scan',{p_order_id:id,p_serial:serial});
+      const r=await window.stage7Rpc('backoffice_assembly_scan_with_exchange',{p_order_id:id,p_serial:serial});
       if(token!==generation)return;
       if(!r?.ok){failAuto(r?.error||'登記結果未確認，請重新核對');return;}
       const data=r.data||{};if(data.state)render(data.state);

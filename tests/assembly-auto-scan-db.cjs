@@ -12,7 +12,7 @@ test('auto scan matches saved item ID, reserved destination and quantity; duplic
  const line=(id,key,qty=1)=>({line_key:key,item_id:id,fulfillment_type:'inventory',name:id,qty,unit_price:5000});
  await role();
  const o=await rpc('backoffice_create_order_v2',['AUTO-O','TEST','','','整機',0,0,'cash','confirmed',JSON.stringify([line('CPU','cpu'),line('GPU','gpu1'),line('GPU','gpu2')])]);
- const auto=sn=>rpc('backoffice_assembly_auto_scan',[o.id,sn]);
+ const auto=sn=>rpc('backoffice_assembly_scan_with_exchange',[o.id,sn]);
  await db.exec('reset role');
  await db.query("update inventory_serials set order_id=$1,order_line_key='gpu2',status='reserved' where serial_no='GPU2'",[o.id]);
  const baseline=(await db.query('select id,qty_on_hand from inventory_items order by id')).rows;
@@ -27,7 +27,7 @@ test('auto scan matches saved item ID, reserved destination and quantity; duplic
  assert.equal(swapped.outcome,'replaced');assert.equal(swapped.previous_serial,'CPU1');
  assert.equal(swapped.state.tested,false);assert.equal(swapped.state.ship_checked,false);
  assert.deepEqual(swapped.state.lines.find(row=>row.line_key==='cpu').serials,['CPU2']);
- await assert.rejects(()=>rpc('backoffice_assembly_auto_scan',[o.id,'SN:ABC PN:DEF']),/個別/);
+ await assert.rejects(()=>rpc('backoffice_assembly_scan_with_exchange',[o.id,'SN:ABC PN:DEF']),/個別/);
  await db.exec('reset role');assert.deepEqual((await db.query('select id,qty_on_hand from inventory_items order by id')).rows,baseline);assert.equal(Number((await db.query('select count(*) n from inventory_ledger')).rows[0].n),ledger);
  assert.deepEqual((await db.query("select serial_no,status,order_id from inventory_serials where serial_no in ('CPU1','CPU2') order by serial_no")).rows,
  [{serial_no:'CPU1',status:'in_stock',order_id:null},{serial_no:'CPU2',status:'reserved',order_id:o.id}]);

@@ -1,7 +1,7 @@
 -- Resolve a scanned individual serial against the saved order, then reuse
 -- the checked reservation operation. A same-item swap changes units, not quantities.
 begin;
-create or replace function public.backoffice_assembly_auto_scan(p_order_id text,p_serial text)
+create or replace function public.backoffice_assembly_scan_with_exchange(p_order_id text,p_serial text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare o public.orders; s public.inventory_serials; code text; keys text[]; state jsonb; target text; previous public.inventory_serials;
 begin
@@ -56,8 +56,8 @@ begin
  state:=public.backoffice_scan_operation('bind',o.id,s.serial_no,target,'');
  return jsonb_build_object('outcome','bound','message','已登記組裝序號','serial',s.serial_no,'line_key',target,'state',state);
 end $$;
-revoke all on function public.backoffice_assembly_auto_scan(text,text) from public,anon,authenticated;
-grant execute on function public.backoffice_assembly_auto_scan(text,text) to authenticated;
+revoke all on function public.backoffice_assembly_scan_with_exchange(text,text) from public,anon,authenticated;
+grant execute on function public.backoffice_assembly_scan_with_exchange(text,text) to authenticated;
 CREATE OR REPLACE FUNCTION public.sync_receipt_serial_destination() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE x jsonb; prior jsonb;
 BEGIN
