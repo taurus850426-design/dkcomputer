@@ -101,3 +101,47 @@ test('selecting stock fills the editable unit price used by order and quote line
     window.close();
   }
 });
+
+test('component queries promote matching parts without hiding explicit system searches', async () => {
+  const dom = new JSDOM('<input id="search"><select id="item"></select><div id="results" hidden></div>');
+  const {window} = dom;
+  try {
+    const {document} = window;
+    const stock = [{id:'ram-stock',name:'DDR4-3200',spec:'單條 16GB',category:'記憶體',qty_on_hand:1}];
+    const categories = [{id:3,name:'套裝主機'},{id:5,name:'主機板'},{id:6,name:'記憶體'}];
+    const products = [
+      ...Array.from({length:42}, (_, i) => ({id:'system-'+i,name:'酷！PC 套裝 '+i+' B760 /16G DDR4',category:3,price:10000})),
+      {id:'board',name:'B760 DDR4',category:5,price:3000},
+      {id:'ram',name:'金士頓 單條16GB DDR4-3200',category:6,price:1000},
+    ];
+    window.DKCatalogPricePolicy = require('../catalog-price-policy');
+    const context = vm.createContext({
+      window,document,DK:{getItems:()=>stock},v2Esc:String,v2FmtNum:String,
+      fetch:async()=>({ok:true,json:async()=>({schemaVersion:1,categories,products})}),
+    });
+    const source = fs.readFileSync(require.resolve('../admin3.js'),'utf8');
+    vm.runInContext(source.slice(source.indexOf('    function makeSearchableItemSelect('),source.indexOf('    function profitNumberClass(')),context);
+    const selected = [];
+    context.makeSearchableItemSelect('item','search','results',{showQty:true,sellableOnly:true,orderCatalog:product=>selected.push(product)});
+    const input = document.getElementById('search');
+    input.focus();
+    const query = value => {
+      input.value = value;
+      input.dispatchEvent(new window.Event('input'));
+      return [...document.querySelectorAll('[data-catalog-index]')];
+    };
+
+    query('ddr4 16g');
+    await new Promise(resolve=>setImmediate(resolve));
+    const parts = query('ＤＤＲ４ １６Ｇ');
+    assert.equal(document.querySelector('#results [role="option"]').dataset.id,'ram-stock');
+    assert.match(parts[0].textContent,/記憶體.*金士頓/);
+    assert.equal(parts.length,40);
+    assert.match(parts[1].textContent,/套裝主機/);
+    parts[0].click();
+    assert.equal(selected[0].id,'ram');
+    assert.match(query('b760 ddr4')[0].textContent,/主機板/);
+    assert.ok(query('套裝主機 ddr4').every(row=>row.textContent.startsWith('套裝主機')));
+    assert.match(query('酷！PC 16g')[0].textContent,/套裝主機/);
+  } finally { window.close(); }
+});
