@@ -7424,6 +7424,7 @@
         const qty = Number(i?.qty_on_hand);
         return Number.isFinite(qty) && qty > 0;
       }
+      const normalizeSearch = value => String(value || "").trim().normalize("NFKC").toLowerCase();
       function getFiltered() {
         const q = (input.value || "").trim().toLowerCase();
         let items = DK.getItems();
@@ -7434,6 +7435,13 @@
           items = items.filter(isSellable);
         }
         if (!q) return items;
+        if (opts.orderCatalog) {
+          const terms = normalizeSearch(q).split(/\s+/);
+          return items.filter(item => {
+            const searchable = normalizeSearch([item.name, item.sku, item.spec, item.category].join(" "));
+            return terms.every(term => searchable.includes(term));
+          });
+        }
         return items.filter((i) =>
           String(i.name || "").toLowerCase().includes(q) ||
           String(i.sku || "").toLowerCase().includes(q) ||
@@ -7476,13 +7484,27 @@
           dropdown.insertAdjacentHTML("beforeend", '<div class="searchable-select-empty">正在載入線上估價品項…</div>');
           return;
         }
-        const normalize = value => String(value || "").trim().normalize("NFKC").toLowerCase();
-        const stockNames = new Set(DK.getItems().filter(isSellable).map(item => normalize(item.name)));
-        catalogResults = catalog.filter(product => query.split(/\s+/).every(word => normalize(product.name).includes(word))).slice(0, 40);
+        const terms = query.split(/\s+/);
+        const systemIntent = /套裝主機|品牌主機|整機|電腦主機|桌上型電腦|主機(?!板)|筆電|筆記型電腦|酷\s*!?\s*pc/.test(query);
+        const memoryIntent = /記憶體|\bram\b/.test(query)
+          || (terms.some(term => /^ddr[345]$/.test(term)) && terms.some(term => /^\d+gb?$/.test(term)));
+        const stockNames = new Set(DK.getItems().filter(isSellable).map(item => normalizeSearch(item.name)));
+        const matches = [];
+        for (const product of catalog) {
+          const name = normalizeSearch(product.name);
+          const category = normalizeSearch(product.categoryName);
+          if (!terms.every(term => name.includes(term) || category.includes(term))) continue;
+          const isSystem = /^(品牌主機|套裝主機|筆電與平板)$/.test(category);
+          let rank = 1;
+          if (name === query || (systemIntent && isSystem) || (!systemIntent && memoryIntent && category === "記憶體")) rank = 0;
+          else if (isSystem) rank = 2;
+          matches.push({product, rank});
+        }
+        catalogResults = matches.sort((a, b) => a.rank - b.rank).slice(0, 40).map(match => match.product);
         if (!catalogResults.length) return;
         if (!getFiltered().length) dropdown.replaceChildren();
         dropdown.insertAdjacentHTML("beforeend", catalogResults.map((product, index) => {
-          const possibleMatch = stockNames.has(normalize(product.name));
+          const possibleMatch = stockNames.has(normalizeSearch(product.name));
           const status = possibleMatch ? "請核對上方庫存" : "未配對庫存・需採購";
           return `<button type="button" role="option" class="searchable-select-option order-catalog-option ${possibleMatch ? "order-catalog-check" : "order-catalog-procure"}" data-catalog-index="${index}">${categoryBadge(product.categoryName)} ${v2Esc(product.name)} <strong>${status}</strong> <span class="product-suggested-price">${v2Esc(suggestedPriceLabel(product.price))}</span></button>`;
         }).join(""));
