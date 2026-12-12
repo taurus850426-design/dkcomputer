@@ -56,6 +56,7 @@
   });
   let purchaseOperationBusy = false;
   let bulkReceiveSnapshot = null;
+  let guidedReceipt = null;
   let editingItemId = null;
   let searchTimer = null;
   let lastSearchRows = [];
@@ -1066,8 +1067,9 @@
     if (!tbody || !currentOrder) return;
     const items = currentOrder.items || [];
     renderShortageHistory();
-    const bulkBtn = el("poReceiveAllBtn");
-    if (bulkBtn) {
+    for (const id of ["poReceiveAllBtn", "poReceiveScanBtn"]) {
+      const bulkBtn = el(id);
+      if (!bulkBtn) continue;
       bulkBtn.hidden = !window.stage7IsAdminRole?.() || !["ordered", "partial"].includes(currentOrder.status);
       bulkBtn.disabled = purchaseOperationBusy || !items.some(function(it){ return canReceiveItem(currentOrder,it); });
     }
@@ -1982,6 +1984,157 @@
     if (field) field.hidden = receiveModalMode === "destination" || destination !== "inventory";
   }
 
+  function guidedPlan(itemIds) {
+    return window.DKPurchaseBatch.plan(currentOrder, {
+      destination: "auto", priceOf: itemPrice, requireVendor: true, itemIds,
+      orders: window.DK?.getOrders?.() || [], allowCompleted: true,
+    });
+  }
+
+  function openGuidedReceipt() {
+    if (purchaseOperationBusy || !currentOrder || !window.stage7IsAdminRole?.()) return;
+    if (purchaseGuard?.dirty?.() || purchaseUnsyncedId === currentOrder.id || !currentOrder.cloudUpdatedAt)
+      return showMsg("請先儲存叫貨單並確認雲端同步。");
+    const plan = guidedPlan(new Set(currentOrder.items.filter(it => canReceiveItem(currentOrder, it)).map(it => String(it.id))));
+    const rows = plan.ready.map(row => ({
+      ...row, units: [], skipped: false, issues: plan.rowIssues.get(row.id),
+    }));
+    if (!rows.length) return showMsg("目前沒有可掃碼到貨的品項。");
+    guidedReceipt = { orderId: currentOrder.id, orderNo: currentOrder.orderNo, version: currentOrder.cloudUpdatedAt, rows, index: 0, actions: [], finished: false };
+    el("poReceiveScanDialog").showModal();
+    renderGuidedReceipt();
+  }
+
+  function closeGuidedReceipt() {
+    if (!guidedReceipt || purchaseOperationBusy) return;
+    if (!guidedReceipt.finished && guidedReceipt.rows.some(row => row.units.length) &&
+      !window.confirm("已掃描的序號尚未登記。確定關閉？")) return;
+    el("poReceiveScanDialog").close();
+    guidedReceipt = null;
+  }
+
+  function renderGuidedReceipt(status) {
+    const { orderNo, rows, index, actions, finished } = guidedReceipt;
+    const row = rows[index];
+    const total = rows.reduce((sum, entry) => sum + entry.quantity, 0);
+    const collected = rows.reduce((sum, entry) => sum + entry.units.length, 0);
+    const progress = finished ? "本次登記結果" : "已收集 " + collected + "／" + total + " 件";
+    el("poReceiveScanProgress").textContent = orderNo + "｜" + progress;
+    el("poReceiveScanStep").hidden = !row || finished;
+    el("poReceiveScanReview").hidden = !!row || finished;
+    el("poReceiveScanStatus").textContent = status || "";
+    el("poReceiveScanSave").hidden = !!row || finished || !collected;
+    el("poReceiveScanUndo").disabled = !actions.length || finished;
+    el("poReceiveScanClose").disabled = purchaseOperationBusy;
+    if (finished) {
+      el("poReceiveScanClose").focus();
+      return;
+    }
+    if (row) {
+      const blocked = row.issues.length > 0;
+      el("poReceiveScanItem").textContent =
+        "品項 " + (index + 1) + "／" + rows.length + "｜" + row.name +
+        (blocked ? "" : "｜第 " + (row.units.length + 1) + "／" + row.quantity + " 件");
+      el("poReceiveScanCode").value = "";
+      for (const id of ["poReceiveScanCode", "poReceiveScanAdd", "poReceiveScanNoSerial"]) el(id).disabled = blocked;
+      if (blocked) el("poReceiveScanStatus").textContent = row.issues.join("；") + "。請先跳過，稍後補齊資料。";
+      el(blocked ? "poReceiveScanSkip" : "poReceiveScanCode").focus();
+      return;
+    }
+    el("poReceiveScanReview").innerHTML = rows.map(row =>
+      "<li>" + esc(row.name) + "｜本次到貨 " + row.units.length + "／" + row.quantity +
+      (row.units.length ? "（" + esc(row.units.map(serial => serial || "無序號").join("、")) + "）" : "") + "</li>"
+    ).join("");
+    el(collected ? "poReceiveScanSave" : "poReceiveScanClose").focus();
+  }
+
+  function guideAction(action) {
+    if (purchaseOperationBusy || !guidedReceipt || guidedReceipt.finished) return;
+    const row = guidedReceipt.rows[guidedReceipt.index];
+    if (!row || (action !== "skip" && row.issues.length)) return;
+    let serial = "";
+    if (action === "scan") {
+      const field = el("poReceiveScanCode");
+      const parsed = window.DKStoreScanCode?.parse(field.value);
+      serial = parsed?.serial || parsed?.code || "";
+      const used = guidedReceipt.rows.some(entry => entry.units.some(code => code && code.toUpperCase() === serial.toUpperCase()));
+      if (!serial || used) {
+        el("poReceiveScanStatus").textContent = used ? "這個 S/N 本次已掃過，請掃另一件。" : "請切換英文輸入法，再掃描有效的 S/N。";
+        field.focus();
+        field.select();
+        return;
+      }
+    }
+    guidedReceipt.actions.push({ index: guidedReceipt.index, action });
+    if (action === "skip") row.skipped = true;
+    else row.units.push(serial);
+    if (row.skipped || row.units.length === row.quantity) guidedReceipt.index += 1;
+    renderGuidedReceipt(serial ? "已收集 " + serial : action === "no-serial" ? "已收集 1 件無序號品項" : "");
+  }
+
+  function undoGuideAction() {
+    if (!guidedReceipt || purchaseOperationBusy || guidedReceipt.finished) return;
+    const previous = guidedReceipt.actions.pop();
+    if (!previous) return;
+    guidedReceipt.index = previous.index;
+    const row = guidedReceipt.rows[previous.index];
+    if (previous.action === "skip") row.skipped = false;
+    else row.units.pop();
+    renderGuidedReceipt("已撤回上一步。");
+  }
+
+  async function saveGuidedReceipt() {
+    if (purchaseOperationBusy || !guidedReceipt || guidedReceipt.finished || !window.stage7IsAdminRole?.()) return;
+    if (currentOrder?.id !== guidedReceipt.orderId || currentOrder.cloudUpdatedAt !== guidedReceipt.version || purchaseGuard?.dirty?.())
+      return showMsg("叫貨單已變更，請關閉掃碼視窗並重新核對。");
+    if (guidedReceipt.index < guidedReceipt.rows.length) return;
+    const selected = new Map(guidedReceipt.rows.filter(row => row.units.length).map(row => [row.id, row.units]));
+    if (!selected.size) return;
+    const batch = guidedPlan(new Set(selected.keys()));
+    if (batch.issues.length || batch.ready.length !== selected.size) {
+      el("poReceiveScanStatus").textContent = batch.issues.join("；") || "品項已變更，請重新核對。";
+      return;
+    }
+    const reviewedClosedSource = batch.reviews.length > 0;
+    if (reviewedClosedSource && !window.confirm("含已交付或完成的來源訂單。請先確認這些零件尚未入庫，再繼續補登。")) return;
+    for (const entry of batch.ready) {
+      const units = selected.get(entry.id);
+      entry.receivedQuantity = units.length;
+      entry.serials = units.filter(Boolean);
+    }
+
+    const target = currentOrder;
+    purchaseOperationBusy = true;
+    for (const id of ["poReceiveScanSave", "poReceiveScanClose", "poReceiveScanUndo"]) el(id).disabled = true;
+    const status = el("poReceiveScanStatus");
+    status.textContent = "正在登記到貨…";
+    let message;
+    try {
+      const result = await window.DKPurchaseBatch.run(target, batch, {
+        date: todayYMD(), reviewedClosedSource, receive: window.stage7ReceivePurchaseItem,
+        progress: (done, total) => { status.textContent = "已登記 " + done + "／" + total + " 項…"; },
+      });
+      message = "本次已登記 " + result.completed.length + " 項。" +
+        (result.error ? " " + result.error + "。請重新載入叫貨單，核對剩餘品項。" : "");
+      if (currentOrder?.id === target.id) {
+        currentOrder = normalizeOrder(target);
+        fillEditor(false);
+        purchaseGuard?.clean(JSON.stringify(purchaseDraft(currentOrder, false)));
+      }
+      renderList();
+      renderPurchaseOrdersSyncPanel();
+      try { await window.DK?.fetchV2DataFromSupabase?.(); } catch (_) {}
+    } catch (error) {
+      message = "登記中斷，請重新載入核對結果。" + String(error?.message || error);
+    } finally {
+      guidedReceipt.finished = true;
+      purchaseOperationBusy = false;
+      if (currentOrder?.id === target.id) renderItems();
+      renderGuidedReceipt(message);
+      el("poReceiveScanSave").disabled = false;
+    }
+  }
+
   function bulkReceiveMessage(text) {
     const node = el("poBulkReceiveMsg");
     if (node) node.textContent = text || "";
@@ -2409,6 +2562,23 @@
     el("poReceiveCancelBtn") && el("poReceiveCancelBtn").addEventListener("click", closeReceiveModal);
     window.addEventListener("beforeunload", function(e) {
       if (bulkReceiveSnapshot && purchaseOperationBusy) { e.preventDefault(); e.returnValue = ""; }
+    });
+    el("poReceiveScanBtn")?.addEventListener("click", openGuidedReceipt);
+    el("poReceiveScanAdd")?.addEventListener("click", () => guideAction("scan"));
+    el("poReceiveScanNoSerial")?.addEventListener("click", () => guideAction("no-serial"));
+    el("poReceiveScanSkip")?.addEventListener("click", () => guideAction("skip"));
+    el("poReceiveScanUndo")?.addEventListener("click", undoGuideAction);
+    el("poReceiveScanSave")?.addEventListener("click", saveGuidedReceipt);
+    el("poReceiveScanClose")?.addEventListener("click", closeGuidedReceipt);
+    el("poReceiveScanDialog")?.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeGuidedReceipt();
+    });
+    el("poReceiveScanCode")?.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key !== "Enter" && (event.key !== "Tab" || event.shiftKey || !event.target.value.trim())) return;
+      event.preventDefault();
+      guideAction("scan");
     });
     el("poReceiveAllBtn")?.addEventListener("click", openBulkReceiveModal);
     el("poBulkReceiveSaveBtn")?.addEventListener("click", saveBulkReceiveModal);

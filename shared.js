@@ -1652,6 +1652,7 @@ async function stage7ReceivePurchaseItem(payload) {
   if (!payload?.purchase_order) return { ok: false, error: "缺少原叫貨單版本，請重新載入" };
   return upsertPurchaseOrderToSupabase(payload.purchase_order, {
     type: "receive", purchase_item_id: payload.purchase_item_id,
+    received_quantity: payload.received_quantity, reviewed_closed_source: !!payload.reviewed_closed_source,
     destination: payload.destination, inventory_item_id: payload.inventory_item_id || "",
     received_at: payload.received_at, note: payload.note || "", serial_numbers: payload.serial_numbers || [],
   });
@@ -4392,7 +4393,12 @@ async function upsertPurchaseOrderToSupabase(order, action) {
   purchaseWritesInFlight.add(id);
   const snapshot = vpEnsureTimestamps(JSON.parse(JSON.stringify(order)), { forceUpdated: false });
   try {
-    const result = await stage7Rpc(action?.type === "receive" && action?.serial_numbers?.length ? "backoffice_receive_scanned_purchase" : "backoffice_purchase_operation", {
+    const rpcName = action?.type === "receive" && action.received_quantity != null
+      ? "backoffice_receive_guided_purchase"
+      : action?.type === "receive" && action?.serial_numbers?.length
+        ? "backoffice_receive_scanned_purchase"
+        : "backoffice_purchase_operation";
+    const result = await stage7Rpc(rpcName, {
       p_row: purchaseOrderToCloudRow(snapshot),
       p_expected_updated_at: snapshot.cloudUpdatedAt ?? null,
       p_action: action || { type: "save" },

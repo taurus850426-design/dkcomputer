@@ -188,7 +188,7 @@
                 <div class="field"><label for="assemblySearch">搜尋庫存零件</label><input id="assemblySearch" type="search" placeholder="品牌、型號或品類" /></div>
                 <div class="field"><label for="assemblyItem">選擇現有零件</label><select id="assemblyItem"><option value="">選擇零件</option></select></div>
                 <div class="field"><label for="assemblyQty">裝入數量</label><input id="assemblyQty" type="number" min="1" max="999" step="1" value="1" /></div>
-                <div class="field"><label for="assemblySerials">實際零件序號（每行一個）</label><textarea id="assemblySerials" rows="3" autocomplete="off"></textarea><button type="button" class="btn btn-ghost" data-camera-target="assemblySerials">手機相機掃碼</button></div>
+                <div class="field"><label for="assemblySerials">實際零件序號（每行一個）</label><textarea id="assemblySerials" rows="3" autocomplete="off"></textarea></div>
                 <div class="field"><label for="assemblySerialNote">沒有序號的原因（5 至 200 字）</label><input id="assemblySerialNote" maxlength="200" placeholder="例如：原廠未提供序號" /></div>
               </div><button id="assemblyAdd" type="button" class="btn btn-ghost">加入整機零件清單</button>
               <ul id="assemblyParts"></ul><button id="assemblyPreview" type="button" class="btn btn-ghost">預覽成本與出資</button>
@@ -617,16 +617,16 @@
                       <div class="store-assembly-heading"><strong id="dkAutoOrder"></strong><label><input type="checkbox" id="dkAutoSound" checked /> 提示音</label></div>
                       <p id="dkAutoProgressText" role="status" aria-live="polite">讀取組裝進度…</p><progress id="dkAutoProgress" value="0" max="1" style="width:100%"></progress>
                       <div class="actions" style="flex-wrap:wrap"><button id="dkAutoStart" type="button" class="btn btn-primary">開始連續掃碼</button><button id="dkAutoTest" type="button" class="btn btn-ghost">測試掃描槍（不登記）</button><button id="dkAutoStop" type="button" class="btn btn-ghost" hidden>暫停連續掃碼</button></div>
-                      <div id="dkAutoInputRow" hidden><label for="dkAutoCode">掃描個別 S/N 或 S/N＋P/N</label><div class="store-scan-row"><input id="dkAutoCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="請在此掃描或輸入序號" /><button id="dkAutoSubmit" type="button" class="btn btn-primary">辨識並登記</button></div><button type="button" class="btn btn-ghost btn-sm" data-camera-target="dkAutoCode">用手機相機掃序號</button><button id="dkAutoRefocus" type="button" class="btn btn-ghost btn-sm">重新定位掃描欄</button><p id="dkAutoFocus" class="form-hint"></p><p class="form-hint">掃描槍 Enter／Tab 可自動登記；若只收到文字沒有結束鍵，請按「辨識並登記」。測試模式不會寫入資料。</p></div>
+                      <div id="dkAutoInputRow" hidden><label for="dkAutoCode">掃描個別 S/N 或 S/N＋P/N</label><div class="store-scan-row"><input id="dkAutoCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="請在此掃描或輸入序號" /><button id="dkAutoSubmit" type="button" class="btn btn-primary">辨識並登記</button></div><button id="dkAutoRefocus" type="button" class="btn btn-ghost btn-sm">重新定位掃描欄</button><p id="dkAutoFocus" class="form-hint"></p><p class="form-hint">掃描槍 Enter／Tab 可自動登記；若只收到文字沒有結束鍵，請按「辨識並登記」。測試模式不會寫入資料。</p></div>
                       <p id="dkAutoReceived" class="form-hint" aria-live="polite"></p><p id="dkAutoFeedback" role="status" aria-live="polite"></p>
                     </div>
                     <ul id="dkScanResults" aria-label="各品項組裝核對進度"></ul><div class="field"><label for="dkScanLine">本次要裝的零件</label><select id="dkScanLine"></select></div>
                     <div class="field"><label for="dkScanCode">零件序號／出貨訂單編號</label><input id="dkScanCode" autocomplete="off" /></div>
-                    <div class="actions" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-ghost" data-camera-target="dkScanCode">用手機相機掃序號／訂單</button><button type="button" class="btn btn-ghost" id="dkScanBind">確認裝入這件零件</button><button type="button" class="btn btn-ghost" id="dkScanUnbind">移除此序號綁定</button><button type="button" class="btn btn-ghost" id="dkScanRefresh">重新核對</button><button type="button" class="btn btn-ghost" id="dkScanPrintOrder">列印訂單條碼貼紙</button></div>
+                    <div class="actions" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-ghost" id="dkScanBind">確認裝入這件零件</button><button type="button" class="btn btn-ghost" id="dkScanUnbind">移除此序號綁定</button><button type="button" class="btn btn-ghost" id="dkScanRefresh">重新核對</button><button type="button" class="btn btn-ghost" id="dkScanPrintOrder">列印訂單條碼貼紙</button></div>
                     <div class="field"><label for="dkScanNote">檢測紀錄／無序號品項說明</label><input id="dkScanNote" placeholder="填寫實測結果；無序號品項請寫明原因" /></div>
                     <div class="actions" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-ghost" id="dkScanWaive">確認此品項無序號</button><button type="button" class="btn btn-ghost" id="dkScanTest">確認整機測試通過</button><button type="button" class="btn btn-ghost" id="dkScanShip">核對出貨訂單</button></div>
                     <p id="dkScanMessage" role="status" aria-live="polite"></p>
-                    <details><summary>售後查詢：掃序號或訂單編號</summary><label for="dkScanLookup">序號／訂單編號</label><input id="dkScanLookup" autocomplete="off" /><button type="button" class="btn btn-ghost" data-camera-target="dkScanLookup">用手機相機掃碼</button><button type="button" class="btn btn-ghost" id="dkScanLookupBtn">查詢紀錄</button><pre id="dkScanLookupResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+                    <details><summary>售後查詢：掃序號或訂單編號</summary><label for="dkScanLookup">序號／訂單編號</label><input id="dkScanLookup" autocomplete="off" /><button type="button" class="btn btn-ghost" id="dkScanLookupBtn">查詢紀錄</button><pre id="dkScanLookupResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
                   </section>
                       </details>
                     </details>
@@ -640,6 +640,7 @@
                     <details id="orderEditorQuoteActions">
                       <summary>列印或下載報價單</summary>
                       <div class="actions">
+                    <button id="dkScanPrintWorkOrder" class="btn btn-ghost secondary-action" type="button">列印組裝工作單</button>
                     <button id="orderQuotePreview" class="btn btn-ghost secondary-action" type="button">列印報價單</button>
                     <button id="orderQuoteDownload" class="btn btn-ghost tertiary-action" type="button">下載報價單圖片</button>
                       </div>
@@ -1740,6 +1741,7 @@
                   <div class="po-items-head">
                     <h3 class="h3">叫貨清單</h3>
                     <div id="poItemsSummary" class="po-items-summary"></div>
+                    <button id="poReceiveScanBtn" class="btn btn-primary btn-sm" type="button" data-admin-only hidden>掃碼到貨</button>
                     <button id="poReceiveAllBtn" class="btn btn-primary btn-sm" type="button" data-admin-only hidden>全部登記到貨</button>
                   </div>
                   <p id="poCompletedSourceWarning" class="section-card-soft surface-warning" role="status" hidden></p>
@@ -3892,6 +3894,29 @@
         <div class="po-quote-modal__actions"><button id="poVendorBatchCloseBtn" class="btn btn-ghost" type="button">關閉</button></div>
       </div>
     </div>
+    <dialog id="poReceiveScanDialog" aria-labelledby="poReceiveScanTitle" style="width:min(calc(100% - 24px),540px);max-height:calc(100% - 24px);border:1px solid #cbd5e1;border-radius:16px;padding:20px;color:#172638;background:#fff">
+      <h3 id="poReceiveScanTitle">掃碼到貨</h3>
+      <p id="poReceiveScanProgress"></p>
+      <div id="poReceiveScanStep">
+        <h4 id="poReceiveScanItem"></h4>
+        <label for="poReceiveScanCode">個別序號（S/N）</label>
+        <div class="store-scan-row">
+          <input id="poReceiveScanCode" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" />
+          <button id="poReceiveScanAdd" class="btn btn-primary" type="button">加入</button>
+        </div>
+        <div class="actions" style="flex-wrap:wrap">
+          <button id="poReceiveScanNoSerial" class="btn btn-ghost" type="button">此件無序號</button>
+          <button id="poReceiveScanSkip" class="btn btn-ghost" type="button">跳過未到件</button>
+        </div>
+      </div>
+      <ul id="poReceiveScanReview" hidden></ul>
+      <p id="poReceiveScanStatus" role="status" aria-live="polite"></p>
+      <div class="actions" style="flex-wrap:wrap">
+        <button id="poReceiveScanSave" class="btn btn-primary" type="button">確認登記到貨</button>
+        <button id="poReceiveScanUndo" class="btn btn-ghost" type="button">上一步</button>
+        <button id="poReceiveScanClose" class="btn btn-ghost" type="button">關閉</button>
+      </div>
+    </dialog>
     <div id="poBulkReceiveModal" class="po-quote-modal" hidden>
       <div class="po-quote-modal__card" role="dialog" aria-modal="true" aria-labelledby="poBulkReceiveTitle">
         <div class="po-quote-modal__head"><h3 id="poBulkReceiveTitle" class="h3">確認統一登記到貨</h3></div>
@@ -3924,7 +3949,7 @@
             <div class="field"><label for="poReceiveDate">到貨日期</label><input id="poReceiveDate" type="date" /></div>
             <div class="field"><label for="poReceiveDestination">到貨用途</label><select id="poReceiveDestination"><option value="customer">客戶訂單專用（預設）</option><option value="inventory">入一般庫存</option></select></div>
             <div id="poReceiveInventoryField" class="field full" hidden><label for="poReceiveInventoryItem">加入哪個庫存品項</label><select id="poReceiveInventoryItem"><option value="__auto__">自動建立新庫存品項（建議）</option></select><div class="form-hint">可自動建立庫存；只有確定是同一品項時，才選擇合併到既有庫存。</div></div>
-            <div class="field full actions"><button type="button" class="btn btn-ghost" data-camera-target="poReceiveSerials" data-camera-multiple="true">用手機相機掃 S/N</button><button type="button" class="btn btn-ghost" id="dkScanGenerateSerial">產生一個 DK 序號</button><button type="button" class="btn btn-ghost" id="dkScanPrintSerials">列印序號貼紙</button></div>
+            <div class="field full actions"><button type="button" class="btn btn-ghost" id="dkScanGenerateSerial">產生一個 DK 序號</button><button type="button" class="btn btn-ghost" id="dkScanPrintSerials">列印序號貼紙</button></div>
             <div class="field full"><label for="poReceiveSerials">產品序號 S/N（可掃碼或輸入）</label><textarea id="poReceiveSerials" rows="3" placeholder="每件一個序號；可用換行、逗號分隔。沒有 S/N 的品項可留空。"></textarea><div class="form-hint">若有填寫，序號數量不可超過本次到貨數量；會隨到貨紀錄保存並綁定來源訂單。</div></div>
             <div class="field full"><label for="poReceiveNote">到貨備註</label><input id="poReceiveNote" type="text" placeholder="例如：客戶王先生專用／外盒微損" /></div>
           </div>
@@ -3955,7 +3980,7 @@
         </div>
       </div>
     </div>
-    <script src="./shared.js?v=20261107assembly1"></script>
+    <script src="./shared.js?v=20261212guided1"></script>
     <script src="./inventory-ledger.js?v=20261107salestype1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
     <script src="./assets/vendor/quagga-1.12.1.min.js"></script>
@@ -3964,15 +3989,14 @@
     <script src="./admin-order-trend.js?v=20261029closingdeposit1"></script>
     <script src="./admin-inventory-funding.js?v=20261107assembly1"></script>
     <script src="./admin-order-funding.js?v=20261107assembly1"></script>
-    <script src="./purchase-receive-batch.js?v=20261201repair1"></script>
+    <script src="./purchase-receive-batch.js?v=20261212guided1"></script>
     <script src="./purchase-shortage.js?v=20261028shortage1"></script>
     <script src="./shop-admin.js?v=20261107shopbridge1"></script>
     <script src="./admin-quote-print.js?v=20261020quoteprint1"></script>
     <script src="./admin-unsaved.js?v=20261107assembly1"></script>
     <script src="./admin-order-payment.js?v=20261029closingdeposit1"></script>
     <script src="./assets/vendor/JsBarcode.code128.min.js"></script>
-    <script src="./camera-scan.js?v=20261107camera1"></script>
-    <script src="./scanner-workflow.js?v=20261130auto2"></script>
+    <script src="./scanner-workflow.js?v=20261212guided1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
     <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=20261201repair1"></script><script src="./admin-category-cost.js?v=20261203total1"></script><script src="./admin-system-parts.js?v=1"></script><script src="./admin3.js?v=20261207systemparts1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
@@ -3982,7 +4006,7 @@
     <script src="./used-market-auto-admin.js?v=20260929stage35"></script>
     <script src="./used-valuation-engine-admin.js?v=20260912s04"></script>
     <script src="./used-acquisition-admin.js?v=20260927stage32"></script>
-    <script src="./purchase-orders.js?v=20261202inquiry1"></script>
+    <script src="./purchase-orders.js?v=20261212guided1"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./attendance.js?v=20260913s20"></script>
   </body>
