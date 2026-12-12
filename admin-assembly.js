@@ -7,7 +7,7 @@
  const admin=()=>window.stage7IsAdminRole?.()===true;
  const payload=()=>({name:el('assemblyName').value.trim(),serial_no:el('assemblySerial').value.trim(),parts});
  const invalidate=()=>{plan=null;el('assemblyPlan').replaceChildren();el('assemblyReviewed').checked=false;el('assemblyCreate').disabled=true;};
- const guard=window.DKUnsaved?.register('assembly',{label:'整機轉換',root:panel,read:()=>({payload:payload(),pending:(el('assemblyItem').value||el('assemblySerials').value.trim()||el('assemblySerialNote').value.trim())?[el('assemblyItem').value,el('assemblyQty').value,el('assemblySerials').value,el('assemblySerialNote').value]:null}),busy:()=>busy,save:()=>{msg('請先預覽、核對並確認轉換，再離開。');return false;},discard:()=>{window.DKCameraScan?.close();panel.hidden=true;generation++;}});
+ const guard=window.DKUnsaved?.register('assembly',{label:'整機轉換',root:panel,read:()=>({payload:payload(),pending:(el('assemblyItem').value||el('assemblySerials').value.trim()||el('assemblySerialNote').value.trim())?[el('assemblyItem').value,el('assemblyQty').value,el('assemblySerials').value,el('assemblySerialNote').value]:null}),busy:()=>busy,save:()=>{msg('請先預覽、核對並確認轉換，再離開。');return false;},discard:()=>{panel.hidden=true;generation++;}});
  function lock(value){busy=value;for(const input of panel.querySelectorAll('button,input,select,textarea'))input.disabled=value;el('assemblyCreate').disabled=value||!plan||!el('assemblyReviewed').checked;}
  function options(){
   const chosen=el('assemblyItem').value,q=el('assemblySearch').value.trim().toLowerCase(),select=el('assemblyItem');select.replaceChildren(new Option('選擇零件',''));
@@ -33,7 +33,7 @@
  el('btnAssembly')?.addEventListener('click',()=>{
   if(!admin()||busy||guard?.dirty())return;generation++;panel.hidden=false;parts=[];key=crypto.randomUUID();el('assemblyForm').reset();invalidate();renderParts();options();msg('先選擇實際零件；預覽不會扣庫存或記帳。');guard?.clean();panel.scrollIntoView?.({behavior:'smooth',block:'start'});
  });
- el('assemblyClose').addEventListener('click',()=>{if(busy||guard?.dirty())return;window.DKCameraScan?.close();panel.hidden=true;generation++;guard?.reset();});
+ el('assemblyClose').addEventListener('click',()=>{if(busy||guard?.dirty())return;panel.hidden=true;generation++;guard?.reset();});
  el('assemblyForm').addEventListener('submit',e=>e.preventDefault());
  for(const id of ['assemblySerial','assemblySerials','assemblyTrace'])el(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&id!=='assemblySerials'){e.preventDefault();e.stopPropagation();}});
  el('assemblySearch').addEventListener('input',options);
@@ -71,5 +71,5 @@
   lock(true);try{await rpc('disassemble',row.id,{reviewed:true});msg('整機已拆回零件；原序號與出資已恢復，整機紀錄保留。');await refreshCore();options();}catch(e){msg(e.message);}finally{lock(false);}await loadHistory();
  });
  el('assemblyTraceBtn').addEventListener('click',async()=>{if(busy||!admin())return;const token=generation;lock(true);try{const data=await rpc('trace',null,{serial:el('assemblyTrace').value.trim()});if(token!==generation||!admin())return;el('assemblyTraceResult').textContent=data.length?JSON.stringify(data,null,2):'查無組裝紀錄。';}catch(e){msg(e.message);}finally{lock(false);}});
- window.DKAssembly={resetIfUnauthorized(){if(admin())return;generation++;window.DKCameraScan?.close();panel.hidden=true;parts=[];history=[];key=null;invalidate();renderParts();el('assemblyHistoryList').replaceChildren();el('assemblyTraceResult').textContent='';el('assemblyForm').reset();msg('');guard?.reset();}};
+ window.DKAssembly={resetIfUnauthorized(){if(admin())return;generation++;panel.hidden=true;parts=[];history=[];key=null;invalidate();renderParts();el('assemblyHistoryList').replaceChildren();el('assemblyTraceResult').textContent='';el('assemblyForm').reset();msg('');guard?.reset();}};
 })();

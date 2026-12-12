@@ -45,7 +45,11 @@
       if(!r?.ok){failAuto(r?.error||'登記結果未確認，請重新核對');return;}
       const data=r.data||{};if(data.state)render(data.state);
       if(!auto)return;
-      if(data.outcome==='bound'){const matched=data.state?.lines?.find(l=>l.line_key===data.line_key);feedback('✓ '+(matched?matched.name+'｜':'')+data.serial+' 已登記組裝','success');tone(true);}
+      if(data.outcome==='replaced'){
+        feedback('✓ '+data.previous_serial+' 已釋回庫存，改用 '+data.serial+'。請重新做整機測試。','success');
+        tone(true);
+      }
+      else if(data.outcome==='bound'){const matched=data.state?.lines?.find(l=>l.line_key===data.line_key);feedback('✓ '+(matched?matched.name+'｜':'')+data.serial+' 已登記組裝','success');tone(true);}
       else if(data.outcome==='duplicate'){feedback('此序號已登記，未重複計入','warning');tone(false);}
       else {if(data.outcome==='ambiguous'&&el('dkScanCode')){el('dkScanCode').value=serial;el('dkScanLine').value='';}failAuto(data.message||'無法核對');}
     }catch(_){if(token===generation)failAuto('連線失敗，請按重新核對確認上一筆');}
@@ -85,7 +89,7 @@
     } catch (error) { if(token === generation) message('作業未確認成功：' + error.message); }
     finally { busy = false; syncAuto(); if(token!==generation&&order?.id&&!state&&!autoBusy)run('read'); }
   }
-  function printLabels(codes) {
+  function printLabels(codes, workOrder) {
     if (!codes.length || codes.length > 100) return message('請先輸入序號，每次最多列印 100 張。');
     const labels = [];
     try {
@@ -99,10 +103,31 @@
     document.body.append(frame);
     const doc = frame.contentDocument;
     doc.open(); doc.write('<!doctype html><html><head><title>DK 條碼貼紙</title><style>@page{margin:10mm}body{font-family:sans-serif}.label{break-inside:avoid;display:inline-block;border:1px dashed #999;margin:4mm;padding:2mm;text-align:center}svg{max-width:85mm;height:auto}</style></head><body></body></html>'); doc.close();
+    if (workOrder) {
+      doc.title = '組裝工作單 ' + workOrder.order_no;
+      const title = doc.createElement('h1');
+      title.textContent = 'DK Computer 組裝工作單';
+      const reference = doc.createElement('p');
+      reference.textContent = [workOrder.order_no, workOrder.customer_name].filter(Boolean).join('｜');
+      doc.body.append(title, reference);
+    }
     for(const svg of labels) { const div=doc.createElement('div'); div.className='label'; const heading=doc.createElement('strong'); heading.textContent='DK Computer'; div.append(heading,doc.createElement('br'),doc.importNode(svg,true)); doc.body.append(div); }
+    if (workOrder) {
+      const parts = doc.createElement('ol');
+      for (const line of savedLines) {
+        const part = doc.createElement('li');
+        part.textContent = (line.name || line.spec || '未命名品項') + ' × ' + line.qty;
+        parts.append(part);
+      }
+      doc.body.append(parts);
+    }
     frame.contentWindow.onafterprint=()=>frame.remove();
     try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (_) { frame.remove(); message('列印視窗無法開啟，請檢查瀏覽器設定。'); }
   }
+  el('dkScanPrintWorkOrder')?.addEventListener('click', () => {
+    if (order?.id && canScan()) printLabels([order.order_no], order);
+    else window.alert('請先儲存訂單，再列印組裝工作單。');
+  });
   el('dkScanPrintOrder')?.addEventListener('click', () => { if(!order?.id) return message('請先儲存訂單。'); printLabels([order.order_no]); });
   el('dkScanGenerateSerial')?.addEventListener('click', () => {
     const field=el('poReceiveSerials'); if(!field || field.disabled) return;
@@ -112,7 +137,6 @@
   });
   el('dkScanPrintSerials')?.addEventListener('click', () => printLabels((el('poReceiveSerials')?.value || '').split(/[\r\n,，;；]+/).map(x=>x.trim()).filter(Boolean)));
   window.DKScanner = { printLabels, open(o, lines, options={}) {
-    window.DKCameraScan?.close();
     stopAuto();state=null;savedLines=lines||[];order = o; generation++;canScan=options.canScan||(()=>true);
     if(el('dkAutoScan')){el('dkAutoScan').hidden=!o?.id;el('dkAutoOrder').textContent=[o?.order_no,o?.customer_name].filter(Boolean).join('｜')||'組裝';el('dkAutoProgress').value=0;el('dkAutoProgressText').textContent='讀取組裝進度…';feedback('');received('');syncAuto();}
     el('dkScanCode').value = ''; el('dkScanNote').value = ''; el('dkScanResults').replaceChildren();
