@@ -3,7 +3,9 @@
 const core=window.DKBuilder,$=id=>document.getElementById(id),KEY='dk_simple_builder_v1';
 let catalog=null,selectedIds={},extras=[],quantities={},query='',filters={},expandedSlot=null,advancedSlot=null,adding=null,orderOptions={retain_boxes:false,fulfillment_preference:'undecided'};
 const deliveryOptions=window.DKBuilderOrderOptions;
-const peripherals=window.DKBuilderPeripherals,slots=[...core.slots,...peripherals.slots],mobile=window.matchMedia('(max-width:900px)');
+const waterCooling={key:'waterCooling',category:11,title:'水冷散熱'};
+const peripherals=window.DKBuilderPeripherals,mobile=window.matchMedia('(max-width:900px)');
+const slots=[...core.slots.flatMap(slot=>slot.key==='cooler'?[slot,waterCooling]:[slot]),...peripherals.slots];
 const categoryFor=(p,key)=>peripherals.slots.some(s=>s.key===key)?peripherals.category(p,key):facets.category(p,key);
 const validQty=n=>Number.isInteger(Number(n))&&Number(n)>=1&&Number(n)<=99;
 const facets=window.DKBuilderCategories;
@@ -11,12 +13,26 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>'NT$ '+Number(n||0).toLocaleString('zh-TW');
 function restore(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');if(d?.version===2){selectedIds=d.ids||{};extras=Array.isArray(d.extras)?d.extras:[];quantities=d.quantities||{};orderOptions=deliveryOptions.normalize(d.order_options);}else if(d&&typeof d==='object')selectedIds=d;}catch(_){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({version:2,ids:selectedIds,extras,quantities,order_options:orderOptions}));}catch(_){}}
-function selected(){const result=core.resolve(selectedIds,catalog?.products||[]);for(const slot of peripherals.slots){const p=catalog?.products.find(p=>p.id===selectedIds[slot.key]&&peripherals.isPart(p,slot.key));if(p)result[slot.key]=p;}return result;}
+function selected(){
+ const products=catalog?.products||[],result=core.resolve(selectedIds,products);
+ for(const slot of [waterCooling,...peripherals.slots]){
+  const item=products.find(product=>product.id===selectedIds[slot.key]&&matchesSlot(product,slot));
+  if(item)result[slot.key]=item;
+ }
+ return result;
+}
 function lines(){const products=catalog?.products||[],p=selected();return slots.flatMap(slot=>[...(p[slot.key]?[{key:slot.key,slot,item:p[slot.key],qty:validQty(quantities[slot.key])?Number(quantities[slot.key]):1}]:[]),...extras.filter(x=>x.slot===slot.key).map(x=>({key:x.key,slot,item:products.find(p=>p.id===x.id),qty:validQty(x.qty)?Number(x.qty):1})).filter(x=>x.item)]);}
-function baseFor(slot){return (catalog?.products||[]).filter(p=>(slot.optional?peripherals.isPart(p,slot.key):core.isPart(p,slot.key))&&window.DKCatalogPricePolicy.accepts(p));}
+function matchesSlot(product,slot){
+ if(slot===waterCooling)return product.category===slot.category;
+ return slot.optional?peripherals.isPart(product,slot.key):core.isPart(product,slot.key);
+}
+function baseFor(slot){return (catalog?.products||[]).filter(p=>matchesSlot(p,slot)&&window.DKCatalogPricePolicy.accepts(p));}
+function matchesQuery(product,query,slot){
+ return !query||(slot===waterCooling&&['水冷','水冷散熱'].includes(query))||facets.matches(product,query);
+}
 function optionsFor(slot){
  const f=filters[slot.key]||{},q=query.toLowerCase(),local=(f.query||'').toLowerCase();
- return baseFor(slot).filter(p=>(!f.category||categoryFor(p,slot.key)===f.category)&&(!f.brand||facets.brand(p)===f.brand)&&(!q||facets.matches(p,q))&&(!local||facets.matches(p,local))&&(!f.min||p.price>=Number(f.min))&&(!f.max||p.price<=Number(f.max))).sort((a,b)=>(a.price||0)-(b.price||0));
+ return baseFor(slot).filter(p=>(!f.category||categoryFor(p,slot.key)===f.category)&&(!f.brand||facets.brand(p)===f.brand)&&matchesQuery(p,q,slot)&&matchesQuery(p,local,slot)&&(!f.min||p.price>=Number(f.min))&&(!f.max||p.price<=Number(f.max))).sort((a,b)=>(a.price||0)-(b.price||0));
 }
 function renderSlots(){
  const current=selected(),allRows=lines();
@@ -51,9 +67,12 @@ function renderSummary(){
  const quick=$('estimateQuick');if(quick)quick.textContent='查看配單 '+rows.reduce((n,x)=>n+x.qty,0)+' 件 · '+money(total);
  for(const slot of core.slots){const first=rows.find(x=>x.slot.key===slot.key);if(first)p[slot.key]=first.item;}
  const issues=[];
- for(const row of rows.filter(x=>!x.slot.optional)){const slot=row.slot,item=row.item;const check=core.check(item,slot.key,Object.assign(Object.create(p),{[slot.key]:item}));if(check.state==='incompatible')issues.push(...check.reasons);}
+ const hasWaterCooling=rows.some(x=>x.slot===waterCooling);
+ if(hasWaterCooling&&rows.some(x=>x.slot.key==='cooler'))issues.push('同時選了空冷與水冷，請核對是否用於不同主機');
+ for(const row of rows.filter(x=>!x.slot.optional&&x.slot!==waterCooling)){const slot=row.slot,item=row.item;const check=core.check(item,slot.key,Object.assign(Object.create(p),{[slot.key]:item}));if(check.state==='incompatible')issues.push(...check.reasons);}
  if(core.slots.some(s=>rows.filter(x=>x.slot.key===s.key).reduce((n,x)=>n+x.qty,0)>1))issues.push('已選多件主機零件；是否用於同一台電腦及完整相容性，請由 DK 確認');
  $('compatibility').innerHTML=issues.length?'<p class="error"><strong>相容性提醒：</strong>'+[...new Set(issues)].map(esc).join('；')+'</p>':'<p class="muted small">已選零件未發現目前規則可判定的明確衝突；正式組裝前仍由 DK 核對完整相容性。</p>';
+ if(hasWaterCooling)$('compatibility').insertAdjacentHTML('beforeend','<p class="muted small">水冷冷排的安裝位置、尺寸與處理器扣具需核對。</p>');
 }
 function render(){renderSlots();renderSummary();}
 function buildText(){
@@ -107,7 +126,7 @@ async function submitBuild(){
 $('saveBuild').onclick=submitBuild;
 async function load(){try{
  $('builderFailure').hidden=true;const r=await fetch('./data/builder-catalog.json',{cache:'no-cache',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('catalog');let c=await r.json();if(c.schemaVersion!==1||!Array.isArray(c.products)||!c.products.length||!Number.isFinite(Date.parse(c.updatedAt)))throw Error('invalid');try{const pr=await fetch('./data/dk-market-prices.json',{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(pr.ok&&window.DKMarketOverlay)c=window.DKMarketOverlay.apply(c,await pr.json());}catch(_){}c={...c,products:c.products.filter(window.DKCatalogPricePolicy.accepts)};catalog=c;restore();
- const oldCount=Object.keys(selectedIds).length+extras.length;const allowed=(key,id)=>{const slot=slots.find(s=>s.key===key),p=c.products.find(p=>p.id===id);return !!(slot&&p&&(slot.optional?peripherals.isPart(p,key):core.isPart(p,key)));};selectedIds=Object.fromEntries(Object.entries(selectedIds).filter(([key,id])=>allowed(key,id)));const seen=new Set(slots.map(s=>s.key));extras=extras.filter(x=>x&&typeof x.key==='string'&&x.key.startsWith('extra-')&&!seen.has(x.key)&&seen.add(x.key)&&allowed(x.slot,x.id));const removedCount=oldCount-Object.keys(selectedIds).length-extras.length;if(removedCount)$('actionStatus').textContent='原配單有 '+removedCount+' 項已下架或不符合一般單品價，請重新挑選；其餘選擇保留。';
+ const oldCount=Object.keys(selectedIds).length+extras.length;const allowed=(key,id)=>{const slot=slots.find(s=>s.key===key),p=c.products.find(p=>p.id===id);return !!(slot&&p&&matchesSlot(p,slot));};selectedIds=Object.fromEntries(Object.entries(selectedIds).filter(([key,id])=>allowed(key,id)));const seen=new Set(slots.map(s=>s.key));extras=extras.filter(x=>x&&typeof x.key==='string'&&x.key.startsWith('extra-')&&!seen.has(x.key)&&seen.add(x.key)&&allowed(x.slot,x.id));const removedCount=oldCount-Object.keys(selectedIds).length-extras.length;if(removedCount)$('actionStatus').textContent='原配單有 '+removedCount+' 項已下架或不符合一般單品價，請重新挑選；其餘選擇保留。';
  const valid=new Set(c.products.map(p=>p.id));selectedIds=Object.fromEntries(Object.entries(selectedIds).filter(([,id])=>valid.has(id)));save();
  const stale=Date.now()-Date.parse(c.updatedAt)>24*3600000;$('catalogStatus').textContent='目前商品 '+c.products.length.toLocaleString('zh-TW')+' 筆 · 更新 '+new Date(c.updatedAt).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false})+(stale?' · 價格資料已超過 24 小時，正式報價需重新確認':'')+'。';
  $('simpleLayout').hidden=false;render();
