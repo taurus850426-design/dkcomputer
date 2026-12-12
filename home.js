@@ -265,17 +265,21 @@
       return;
     }
 
+    const serviceImages = new Map([
+      ["./assets/entry-cafe.png", "./assets/service-pc-dark.webp"],
+      ["./assets/entry-select.png", "./assets/service-setup-dark.webp"],
+      ["./assets/entry-repair.png", "./assets/service-repair-dark.webp"],
+      ["https://npynqrsmduukulwgylkz.supabase.co/storage/v1/object/public/site-assets/home/2026-03-17T03-14-40-568Z-8444fbd7f511f.webp", "./assets/service-pc-dark.webp"],
+      ["https://npynqrsmduukulwgylkz.supabase.co/storage/v1/object/public/site-assets/home/2026-03-17T03-30-46-353Z-161538b80aae08.webp", "./assets/service-setup-dark.webp"],
+      ["https://npynqrsmduukulwgylkz.supabase.co/storage/v1/object/public/site-assets/home/2026-03-17T05-17-22-132Z-73df40de8d9de8.webp", "./assets/service-repair-dark.webp"],
+    ]);
+
     container.innerHTML = list
       .map((e, i) => {
         const href = e.link || "#";
         const title = e.title || "";
         const subtitle = e.subtitle || "";
-        const legacyImages = {
-          "./assets/entry-cafe.png": "./assets/products/air903-black.webp",
-          "./assets/entry-select.png": "./assets/dk-logo-search.jpg",
-          "./assets/entry-repair.png": "./assets/dk-repair-workshop.jpg",
-        };
-        const img = legacyImages[e.image] || e.image || "";
+        const img = serviceImages.get(e.image) || e.image || "";
         return `
           <a href="${href}" class="home-category-item dk-card reveal-child" style="--reveal-delay:${i * 80}ms">
             <div class="home-category-img">
