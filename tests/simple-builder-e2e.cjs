@@ -23,6 +23,11 @@ test('current builder: desktop/mobile, search, total, restoration, failed/succes
   });
   await page.goto(origin+'/builder.html');await page.locator('#simpleLayout').waitFor();
   assert.equal(await page.locator('.compact-advanced:visible').count(),0);
+  const water = page.locator('[data-slot="waterCooling"]');
+  assert.ok(await water.locator('option').count()>1);
+  await page.locator('#partSearch').fill('水冷');
+  assert.ok(await water.locator('option').count()>1);
+  await page.locator('#partSearch').fill('');
   assert.ok((await page.locator('[data-part="cpu"]').boundingBox()).height<65);
   await page.locator('[data-advanced="monitor"]').click();
   await page.locator('[data-local-query="monitor"]').fill('27');await page.waitForTimeout(350);
@@ -73,5 +78,24 @@ test('current builder: desktop/mobile, search, total, restoration, failed/succes
   await page.locator('#estimateQuick').click();await page.emulateMedia({media:'print'});assert.equal(await page.locator('.dk-mobile-nav').isVisible(),false);assert.match(await page.locator('#buildItems').innerText(),/× 2/);assert.equal(await page.locator('.simple-summary').evaluate(el=>getComputedStyle(el).maxHeight),'none');assert.equal(await page.locator('.simple-summary').evaluate(el=>getComputedStyle(el).overflow),'visible');await page.emulateMedia({media:'screen'});
   await page.evaluate(()=>window.print=()=>{window.__printed=true;});await page.locator('#printBuild').click();assert.equal(await page.evaluate(()=>window.__printed),true);
   page.once('dialog',d=>d.accept());await page.locator('#clearBuild').click();assert.equal(await page.locator('#buildTotal').innerText(),'NT$ 0');assert.deepEqual(errors,[]);
+
+  await page.locator('[data-part="waterCooling"] summary').click();
+  await page.locator('[data-advanced="waterCooling"]').click();
+  await page.locator('[data-slot-filter="waterCooling"]').selectOption({label:'冷排 360 mm'});
+  const waterId=await water.locator('option').nth(1).getAttribute('value');
+  assert.match(await water.locator('option').nth(1).innerText(),/360/);
+  await water.selectOption(waterId);
+  assert.match(await page.locator('#buildItems').innerText(),/水冷散熱/);
+  assert.match(await page.locator('#compatibility').innerText(),/水冷冷排.*需核對/);
+  await page.locator('#saveBuild').click();
+  await page.waitForFunction(()=>document.getElementById('actionStatus').textContent.includes('配單已儲存'));
+  const waterPayload=writes.at(-1).payload.payload;
+  assert.equal(waterPayload.items[0].product_id,waterId);
+  assert.equal(waterPayload.items[0].category,'水冷散熱');
+  assert.equal(waterPayload.total,waterPayload.items[0].unit_price);
+  assert.equal(waterPayload.parts_subtotal,waterPayload.total);
+  await page.reload();await page.locator('#simpleLayout').waitFor();
+  assert.equal(await water.inputValue(),waterId);
+  assert.deepEqual(errors,[]);
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 });

@@ -9,6 +9,10 @@ function category(p,key){const f=p.facts||{};switch(key){
  case 'ssd':return f.capacityGB?'NVMe · '+capacity(f.capacityGB):other;
  case 'gpu':return f.gpuModel||other;
  case 'cooler':return f.heightMM?(f.heightMM>=150?'塔式散熱 · 150mm 以上':'小型散熱 · 150mm 以下'):other;
+ case 'waterCooling':{
+  const size=String(p.name||'').split('/')[0].match(/(?:^|[^0-9])(120|140|240|280|360|420|480)(?![0-9])/);
+  return size?'冷排 '+size[1]+' mm':other;
+ }
  case 'case':return {ITX:'ITX 小型機殼',MATX:'M-ATX 機殼',ATX:'ATX 機殼',EATX:'E-ATX 大型機殼'}[f.form]||other;
  case 'psu':return f.watts?([550,650,750,850,1000].find(n=>f.watts<=n)||'1000 以上')+'W 級距':other;
  default:return other;
