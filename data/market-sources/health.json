@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-13T14:27:32.212Z",
+  "attemptedAt": "2026-12-14T15:39:37.384Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6236,
-      "capturedAt": "2026-12-13T14:27:34.076Z",
+      "count": 6212,
+      "capturedAt": "2026-12-14T15:39:39.423Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
       "ok": true,
-      "count": 1291,
-      "capturedAt": "2026-12-13T14:27:34.193Z",
+      "count": 1289,
+      "capturedAt": "2026-12-14T15:39:39.562Z",
       "file": "sinya.json.gz",
       "coverage": [
         {
@@ -30,19 +30,19 @@
           "category": "3",
           "groupsFetched": 3,
           "excludedGroups": 3,
-          "accepted": 6
+          "accepted": 5
         },
         {
           "category": "105",
           "groupsFetched": 4,
           "excludedGroups": 0,
-          "accepted": 149
+          "accepted": 148
         },
         {
           "category": "4",
           "groupsFetched": 5,
           "excludedGroups": 0,
-          "accepted": 47
+          "accepted": 46
         },
         {
           "category": "5",
@@ -54,13 +54,13 @@
           "category": "11",
           "groupsFetched": 23,
           "excludedGroups": 1,
-          "accepted": 111
+          "accepted": 110
         },
         {
           "category": "150",
           "groupsFetched": 27,
           "excludedGroups": 2,
-          "accepted": 178
+          "accepted": 177
         },
         {
           "category": "9",
@@ -72,20 +72,20 @@
           "category": "8",
           "groupsFetched": 34,
           "excludedGroups": 1,
-          "accepted": 338
+          "accepted": 342
         },
         {
           "category": "96",
           "groupsFetched": 18,
           "excludedGroups": 0,
-          "accepted": 185
+          "accepted": 184
         }
       ]
     },
     "autobuy": {
       "ok": true,
-      "count": 1939,
-      "capturedAt": "2026-12-13T14:29:17.848Z",
+      "count": 1941,
+      "capturedAt": "2026-12-14T15:41:34.644Z",
       "file": "autobuy.json.gz"
     }
   }
