@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-18T06:35:56.517Z",
+  "attemptedAt": "2026-12-18T15:46:17.281Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6232,
-      "capturedAt": "2026-12-18T06:35:58.116Z",
+      "count": 6221,
+      "capturedAt": "2026-12-18T15:46:19.127Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
       "ok": true,
       "count": 1294,
-      "capturedAt": "2026-12-18T06:35:58.250Z",
+      "capturedAt": "2026-12-18T15:46:19.259Z",
       "file": "sinya.json.gz",
       "coverage": [
         {
@@ -24,7 +24,7 @@
           "category": "2",
           "groupsFetched": 11,
           "excludedGroups": 3,
-          "accepted": 71
+          "accepted": 72
         },
         {
           "category": "3",
@@ -36,19 +36,19 @@
           "category": "105",
           "groupsFetched": 4,
           "excludedGroups": 0,
-          "accepted": 143
+          "accepted": 141
         },
         {
           "category": "4",
           "groupsFetched": 5,
           "excludedGroups": 0,
-          "accepted": 46
+          "accepted": 45
         },
         {
           "category": "5",
           "groupsFetched": 11,
           "excludedGroups": 6,
-          "accepted": 16
+          "accepted": 17
         },
         {
           "category": "11",
@@ -78,14 +78,14 @@
           "category": "96",
           "groupsFetched": 18,
           "excludedGroups": 0,
-          "accepted": 186
+          "accepted": 187
         }
       ]
     },
     "autobuy": {
       "ok": true,
-      "count": 1936,
-      "capturedAt": "2026-12-18T06:37:55.640Z",
+      "count": 1938,
+      "capturedAt": "2026-12-18T15:48:16.064Z",
       "file": "autobuy.json.gz"
     }
   }
