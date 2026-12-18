@@ -133,7 +133,7 @@ const DEFAULT_CONFIG = {
   shop: {
     name: "DK電競電腦",
     address: "510 彰化縣員林市和平里中山路二段277巷12弄73號B1",
-    phone: "0976-009-628",
+    phone: "04-8384298",
     // 你提供的 Google 商家分享連結
     mapUrl: "https://share.google/qVuJjq5QQMiY9Z9B8",
     // Google 商家照片（建議放在本專案 assets 資料夾）
