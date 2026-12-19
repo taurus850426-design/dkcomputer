@@ -20,7 +20,7 @@ export async function paymentFields(order,config,notifyUrl,backUrl){
  if(!Number.isSafeInteger(amount)||amount<1)throw Error('Invalid approved amount');
  const date=new Date(order.payment_started_at);if(!Number.isFinite(date.getTime()))throw Error('Invalid payment date');
  const taipei=new Date(date.getTime()+8*3600000).toISOString().slice(0,19).replace('T',' ').replace(/-/g,'/');
- const fields={MerchantID:config.merchant,MerchantTradeNo:order.trade_no,MerchantTradeDate:taipei,PaymentType:'aio',TotalAmount:String(amount),TradeDesc:'DK商品訂購',ItemName:'DK商品訂購 '+order.order_no,ReturnURL:notifyUrl,ClientBackURL:backUrl,ChoosePayment:'Credit',EncryptType:'1'};
+ const fields={MerchantID:config.merchant,MerchantTradeNo:order.trade_no,MerchantTradeDate:taipei,PaymentType:'aio',TotalAmount:String(amount),TradeDesc:'DK商品訂購',ItemName:'DK商品訂購 '+order.order_no,ReturnURL:notifyUrl,ClientBackURL:backUrl,ChoosePayment:'ALL',IgnorePayment:'ApplePay#WebATM#ATM#CVS#BARCODE#TWQR#BNPL#WeiXin#DigitalPayment',EncryptType:'1'};
  fields.CheckMacValue=await checkMac(fields,config.key,config.iv);return fields;
 }
 export async function verifyNotification(fields,config){

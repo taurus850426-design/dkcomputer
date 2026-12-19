@@ -56,11 +56,12 @@ async function notifyCard(req: Request, config: NonNullable<ReturnType<typeof ca
  if (req.method !== 'POST') return reply('0|Method not allowed', 405);
  if (!req.headers.get('content-type')?.toLowerCase().startsWith('application/x-www-form-urlencoded')) return reply('0|Invalid content type', 400);
  let notification;
+ let method: string;
  try {
   const fields = parsePaymentForm(await readText(req));
   notification = await verifyNotification(fields, config);
-  if (!cardTrade.test(notification.trade_no) || !gatewayTrade.test(notification.gateway_trade_no) ||
-      (notification.success && !/^Credit_/i.test(fields.PaymentType || ''))) return reply('0|Invalid notice', 400);
+  method = fields.PaymentType || '';
+  if (!cardTrade.test(notification.trade_no) || !gatewayTrade.test(notification.gateway_trade_no)) return reply('0|Invalid notice', 400);
   if (notification.simulated) return reply('1|OK');
  } catch (_) { return reply('0|Invalid notice', 400); }
  try {
@@ -72,11 +73,11 @@ async function notifyCard(req: Request, config: NonNullable<ReturnType<typeof ca
   if (notification.success && !alreadyPaid) {
    const verified = await queryPayment(notification.trade_no, config);
    if (verified.TradeStatus !== '1' || verified.TradeNo !== notification.gateway_trade_no ||
-       verified.TradeAmt !== String(notification.amount) || !/^Credit_/i.test(verified.PaymentType || '')) {
+       verified.TradeAmt !== String(notification.amount) || !method || verified.PaymentType !== method) {
     return reply('0|Awaiting verification', 503);
    }
   }
-  await applyCard(notification.trade_no, notification.amount, notification.gateway_trade_no, config.mode, notification.success);
+  await applyCard(notification.trade_no, notification.amount, notification.gateway_trade_no, config.mode, notification.success && /^Credit_/i.test(method));
   return reply('1|OK');
  } catch (_) { return reply('0|Retry later', 503); }
 }
@@ -126,7 +127,8 @@ Deno.serve(async(req:Request)=>{
     if(Date.now()-Date.parse(row.payment_started_at)<600000)return json({error:'請於刷卡後至少 10 分鐘再向綠界核對'},409);
     const verified=await queryPayment(row.trade_no,cardConfig);
     if(verified.TradeStatus!=='1')return json({error:'綠界尚未確認付款，請先保留這筆訂單'},409);
-    if(!gatewayTrade.test(verified.TradeNo || '') || !/^Credit_/i.test(verified.PaymentType || '') ||
+    if(!/^Credit_/i.test(verified.PaymentType || ''))return json({error:'綠界顯示已付款，但付款方式需人工核對，請至綠界確認後續處理'},409);
+    if(!gatewayTrade.test(verified.TradeNo || '') ||
        verified.TradeAmt!==String(row.subtotal+row.shipping_fee))throw Error('Gateway payment mismatch');
     return json(publicOrder(await applyCard(row.trade_no,Number(verified.TradeAmt),verified.TradeNo,cardConfig.mode,true)));
    }

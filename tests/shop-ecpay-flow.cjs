@@ -62,6 +62,8 @@ test('ECPay order flow uses approved totals and commits only authenticated, reco
   const checkout=await pay();trade=checkout.fields.MerchantTradeNo;
   assert.match(trade,/^DKC[A-F0-9]{17}$/);
   assert.equal(checkout.fields.TotalAmount,'215');
+  assert.equal(checkout.fields.ChoosePayment,'ALL');
+  assert.match(checkout.fields.IgnorePayment,/DigitalPayment/);
   assert.equal(checkout.fields.CheckMacValue,await checkMac(checkout.fields,key,iv));
   assert.equal((await pay()).fields.MerchantTradeNo,trade);
   assert.ok(!checkout.fields.ClientBackURL.includes(token));
