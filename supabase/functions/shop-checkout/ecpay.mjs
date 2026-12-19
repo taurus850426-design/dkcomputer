@@ -20,7 +20,7 @@ export async function paymentFields(order,config,notifyUrl,backUrl){
  if(!Number.isSafeInteger(amount)||amount<1)throw Error('Invalid approved amount');
  const date=new Date(order.payment_started_at);if(!Number.isFinite(date.getTime()))throw Error('Invalid payment date');
  const taipei=new Date(date.getTime()+8*3600000).toISOString().slice(0,19).replace('T',' ').replace(/-/g,'/');
- const fields={MerchantID:config.merchant,MerchantTradeNo:order.trade_no,MerchantTradeDate:taipei,PaymentType:'aio',TotalAmount:String(amount),TradeDesc:'DK商品訂購',ItemName:'DK商品訂購 '+order.order_no,ReturnURL:notifyUrl,ClientBackURL:backUrl,ChoosePayment:'Credit',EncryptType:'1'};
+ const fields={MerchantID:config.merchant,MerchantTradeNo:order.trade_no,MerchantTradeDate:taipei,PaymentType:'aio',TotalAmount:String(amount),TradeDesc:'DK商品訂購',ItemName:'DK商品訂購 '+order.order_no,ReturnURL:notifyUrl,ClientBackURL:backUrl,ChoosePayment:'ALL',IgnorePayment:'ApplePay#WebATM#ATM#CVS#BARCODE#TWQR#BNPL#WeiXin#DigitalPayment',EncryptType:'1'};
  fields.CheckMacValue=await checkMac(fields,config.key,config.iv);return fields;
 }
 export async function verifyNotification(fields,config){
@@ -29,4 +29,35 @@ export async function verifyNotification(fields,config){
  const expected=await checkMac(fields,config.key,config.iv);if(!constantEqual(expected,String(fields.CheckMacValue||'').toUpperCase()))throw Error('Invalid signature');
  if(config.mode==='live'&&fields.SimulatePaid!=='0')throw Error('Simulated or unverifiable live payment');
  return {trade_no:fields.MerchantTradeNo,amount:Number(fields.TradeAmt),gateway_trade_no:fields.TradeNo,success:fields.RtnCode==='1',environment:config.mode,simulated:fields.SimulatePaid==='1'};
+}
+
+export function parsePaymentForm(body) {
+ const fields = Object.create(null), seen = new Set();
+ for (const [key, value] of new URLSearchParams(body)) {
+  const normalized = key.toLowerCase();
+  if (!/^[A-Za-z0-9_]+$/.test(key) || seen.has(normalized)) throw Error('Invalid reply fields');
+  seen.add(normalized);
+  fields[key] = value;
+ }
+ return fields;
+}
+
+export async function queryPayment(tradeNo, config) {
+ const fields = {
+  MerchantID: config.merchant,
+  MerchantTradeNo: tradeNo,
+  TimeStamp: String(Math.floor(Date.now() / 1000)),
+ };
+ fields.CheckMacValue = await checkMac(fields, config.key, config.iv);
+ const url = new URL('/Cashier/QueryTradeInfo/V5', config.action);
+ const response = await fetch(url, {
+  method: 'POST', body: new URLSearchParams(fields), signal: AbortSignal.timeout(7000), redirect: 'error',
+ });
+ if (!response.ok) throw Error('Gateway query failed');
+ const result = parsePaymentForm(await response.text());
+ if (result.MerchantID !== config.merchant || result.MerchantTradeNo !== tradeNo ||
+     !constantEqual(result.CheckMacValue, await checkMac(result, config.key, config.iv))) {
+  throw Error('Gateway query not verified');
+ }
+ return result;
 }
