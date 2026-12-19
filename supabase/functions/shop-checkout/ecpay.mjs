@@ -30,3 +30,34 @@ export async function verifyNotification(fields,config){
  if(config.mode==='live'&&fields.SimulatePaid!=='0')throw Error('Simulated or unverifiable live payment');
  return {trade_no:fields.MerchantTradeNo,amount:Number(fields.TradeAmt),gateway_trade_no:fields.TradeNo,success:fields.RtnCode==='1',environment:config.mode,simulated:fields.SimulatePaid==='1'};
 }
+
+export function parsePaymentForm(body) {
+ const fields = Object.create(null), seen = new Set();
+ for (const [key, value] of new URLSearchParams(body)) {
+  const normalized = key.toLowerCase();
+  if (!/^[A-Za-z0-9_]+$/.test(key) || seen.has(normalized)) throw Error('Invalid reply fields');
+  seen.add(normalized);
+  fields[key] = value;
+ }
+ return fields;
+}
+
+export async function queryPayment(tradeNo, config) {
+ const fields = {
+  MerchantID: config.merchant,
+  MerchantTradeNo: tradeNo,
+  TimeStamp: String(Math.floor(Date.now() / 1000)),
+ };
+ fields.CheckMacValue = await checkMac(fields, config.key, config.iv);
+ const url = new URL('/Cashier/QueryTradeInfo/V5', config.action);
+ const response = await fetch(url, {
+  method: 'POST', body: new URLSearchParams(fields), signal: AbortSignal.timeout(7000), redirect: 'error',
+ });
+ if (!response.ok) throw Error('Gateway query failed');
+ const result = parsePaymentForm(await response.text());
+ if (result.MerchantID !== config.merchant || result.MerchantTradeNo !== tradeNo ||
+     !constantEqual(result.CheckMacValue, await checkMac(result, config.key, config.iv))) {
+  throw Error('Gateway query not verified');
+ }
+ return result;
+}

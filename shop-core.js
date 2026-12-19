@@ -19,7 +19,7 @@
   }
   return {items,errors,total:items.reduce((n,x)=>n+x.subtotal,0)};
  }
- function validateCustomer(data){
+ function validateCustomer(data,payments=['transfer','store']){
   const customer={name:String(data.name||'').trim(),phone:String(data.phone||'').replace(/[\s-]/g,''),email:String(data.email||'').trim(),fulfillment:data.fulfillment,address:String(data.address||'').trim(),note:String(data.note||'').trim(),payment:data.payment};
   if(customer.name.length<2||customer.name.length>80)throw Error('請填寫聯絡姓名');
   if(!/^\+?[0-9]{8,15}$/.test(customer.phone))throw Error('請填寫有效電話');
@@ -27,7 +27,7 @@
   if(!['pickup','delivery'].includes(customer.fulfillment))throw Error('請選擇取貨方式');
   if(customer.fulfillment==='delivery'&&(customer.address.length<8||customer.address.length>300))throw Error('請填寫完整收件地址');
   if(customer.note.length>500)throw Error('備註請勿超過500字');
-  if(!['transfer','store'].includes(customer.payment))throw Error('目前僅提供銀行轉帳或到店付款');
+  if(!payments.includes(customer.payment))throw Error('目前僅提供銀行轉帳或到店付款');
   if(customer.payment==='store'&&customer.fulfillment!=='pickup')throw Error('到店付款僅適用到店自取');
   if(customer.fulfillment==='pickup')customer.address='';
   return customer;

@@ -37,3 +37,15 @@ node --test tests/shop-checkout.cjs tests/shop-edge.cjs tests/shop-manual-db.cjs
 ```
 
 測試依賴 jsdom 與 @electric-sql/pglite。覆蓋權限、伺服器計價、重送與斷線恢復、保留量、逾期、轉帳待核對、版本衝突與單次交付。正式上線另須確認 Pages 檔案及公開 Edge 實際可達；不能僅以合併或部署成功宣稱已能下單。
+
+## 綠界信用卡結帳
+
+測試請使用獨立的 Supabase 專案和測試商品。套用既有下單遷移及 `20261219000000_shop_ecpay_checkout.sql` 後部署 `shop-checkout`，再從測試前台的查單頁進行付款。信用卡測試使用[綠界公開測試資料](https://developers.ecpay.com.tw/2856/)。實際客人的訂單只應在正式環境處理。
+
+在 Edge Function Secrets 設定 `SHOP_ORIGIN`（前台來源）、`SHOP_CARD_BACK_URL`（同一來源的完整查單頁網址）、`ECPAY_MODE=test`、`SHOP_STAGE_PROJECT_URL`（測試 Supabase 專案 URL）、`ECPAY_MERCHANT_ID`、`ECPAY_HASH_KEY`、`ECPAY_HASH_IV`。確認測試專案已開放接單後，以 `SHOP_CARD_ENABLED=true` 顯示信用卡入口。回呼網址由函式指定為該專案的 `/functions/v1/shop-checkout/ecpay-notify`。
+
+驗收時確認審單前無付款入口，審單後的金額包含確認的運費。測試刷卡後必須能收回綠界通知並查詢交易，將網站單更新為「測試單」。同一通知再次送達時，狀態、收款時間及庫存都應一致。接著測試刷卡中斷、失敗，以及管理員的「向綠界核對付款」流程。
+
+正式部署先套用資料庫遷移，再部署 Edge Function。使用正式商店的金流 Secrets，設定 `ECPAY_MODE=live`、`SHOP_LIVE_APPROVED=true`，驗收後才設 `SHOP_CARD_ENABLED=true`。暫停受理新刷卡時關閉 `SHOP_CARD_ENABLED`，並保留同一組綠界設定，讓已開始的訂單仍能接收付款通知。
+
+已開始刷卡的訂單在核對前保留庫存。若沒有收到通知，可在現有網站訂購清單查詢該筆交易。刷卡失敗、退款及已開始交易的取消，須先在綠界端核對及處理。
