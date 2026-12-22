@@ -23,6 +23,7 @@
   let purchaseUnsyncedId = null;
   let purchaseSavePromise = null;
   let quoteDraftBaseline = null;
+  let replacementDraft = null;
   function quoteDraftSnapshot() {
     return ["poQuoteVendor", "poQuoteDate", "poQuoteCategory", "poQuoteSpec", "poQuotePrice", "poQuoteMarketPrice", "poQuoteTaxIncluded", "poQuoteShippingIncluded", "poQuoteWarranty", "poQuoteInStock", "poQuoteNote"].map(id => {
       const field = el(id); return field?.type === "checkbox" ? field.checked : field?.value || "";
@@ -49,10 +50,10 @@
   const purchaseGuard = window.DKUnsaved?.register("purchase", {
     label: "叫貨單", root: el("poEditorView"),
     read: () => purchaseDraft(currentOrder, true),
-    pending: () => (!!currentOrder && purchaseUnsyncedId === currentOrder.id) || !!window.DKPurchaseShortage?.pending(),
+    pending: () => (!!currentOrder && purchaseUnsyncedId === currentOrder.id) || !!window.DKPurchaseShortage?.pending() || !!replacementDraft?.name,
     busy: () => purchaseOperationBusy || !!purchaseSavePromise,
-    save: () => { if(window.DKPurchaseShortage?.pending()) { showMsg("請先在缺貨處理視窗確認儲存，或取消本次填寫。",5000); return false; } return purchaseSavePromise || persistCurrent(); },
-    discard: () => { closeQuoteModal(); window.DKPurchaseShortage?.close(true); currentOrder = null; purchaseGuard?.reset(); setListVisible(true); renderList(); }
+    save: () => { if(window.DKPurchaseShortage?.pending() || replacementDraft) { showMsg("請先儲存或關閉品項處理視窗。",5000); return false; } return purchaseSavePromise || persistCurrent(); },
+    discard: () => { closeQuoteModal(); window.DKPurchaseShortage?.close(true); if (replacementDraft) el("poReplaceDialog").close(); currentOrder = null; purchaseGuard?.reset(); setListVisible(true); renderList(); }
   });
   let purchaseOperationBusy = false;
   let bulkReceiveSnapshot = null;
@@ -1110,7 +1111,7 @@
             : '<span class="badge ok">已報價／待確認</span>'));
       const canEdit = isEditable(currentOrder);
       const canShortage = canUpdateQuote(currentOrder) && it.procurementStatus !== "received";
-      const canQuote = canShortage && !it.shortageState;
+      const canQuote = canShortage && (!it.shortageState || (it.replacesPurchaseItemId && it.shortageState === "replacement_pending"));
       const canReceive = canReceiveItem(currentOrder, it);
       const canRemove = canRemoveItem(currentOrder, it);
       const quoteLabel = currentOrder.status === "draft" ? "比價／新增報價" : "補廠商報價";
@@ -1119,6 +1120,8 @@
         : (it.shortageState ? '<div><span class="badge warn">' + esc(it.shortageState === "waiting" ? "缺貨待補" + (it.shortageExpectedDate ? "・" + it.shortageExpectedDate : "") : "替代品待叫貨") + '</span></div>' : currentOrder.status === "ordered" || currentOrder.status === "partial"
           ? '<div style="margin-top:4px"><span class="badge info">等待到貨</span></div>' : "");
       const actions =
+        '<button type="button" class="btn btn-ghost btn-sm" data-poi-act="replace-product" data-id="' + esc(it.id) + '"' +
+          (canShortage ? "" : ' disabled title="已到貨或已結束的品項不能直接更換"') + '>更換商品</button> ' +
         (canShortage ? '<button type="button" class="btn btn-ghost btn-sm" data-poi-act="shortage" data-id="' + esc(it.id) + '">缺貨／換貨</button> ' : "") +
         (canQuote ? '<button type="button" class="btn btn-primary btn-sm" data-poi-act="quote" data-id="' + esc(it.id) + '">' + quoteLabel + '</button> ' : "") +
         (canReceive ? '<button type="button" class="btn btn-ghost btn-sm secondary-action" data-poi-act="receive" data-id="' + esc(it.id) + '">登記到貨</button> ' : "") +
@@ -1143,6 +1146,128 @@
     }).join("");
     lastAddedItemId = null;
     schedulePurchasePreview();
+  }
+
+  function replacementMessage(message) {
+    const status = el("poReplaceMessage");
+    status.textContent = message;
+    status.hidden = !message;
+  }
+
+  function renderReplacementMatches() {
+    const name = el("poReplaceName").value.trim();
+    replacementDraft.name = name;
+    const terms = name.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = el("poReplaceMatches");
+    matches.replaceChildren();
+    matches.hidden = true;
+    if (name.length < 2) return;
+    const shown = new Set();
+    for (const item of replacementDraft.catalog) {
+      const title = String(item.name || "").trim();
+      const category = String(item.category || "").trim();
+      const spec = String(item.spec || "").trim();
+      const label = spec && title && !title.includes(spec) ? title + " " + spec : title || spec;
+      const searchText = [label, category, item.sku, item.model].join(" ").toLowerCase();
+      const key = category + "|" + label;
+      if (!label || label.length > 500 || shown.has(key) || !terms.every(term => searchText.includes(term))) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-ghost";
+      button.textContent = [category, label].filter(Boolean).join("｜");
+      button.addEventListener("click", () => {
+        el("poReplaceName").value = label;
+        replacementDraft.name = label;
+        if (category) el("poReplaceCategory").value = category;
+        matches.hidden = true;
+        el("poReplaceCategory").focus();
+      });
+      matches.appendChild(button);
+      shown.add(key);
+      if (shown.size === 6) break;
+    }
+    matches.hidden = shown.size === 0;
+  }
+
+  function openProductReplacement(itemId) {
+    if (purchaseOperationBusy || !currentOrder || replacementDraft) return;
+    if (purchaseGuard?.dirty?.() || purchaseUnsyncedId === currentOrder.id || !currentOrder.cloudUpdatedAt) {
+      return showMsg("請先儲存並同步叫貨單，再更換商品。", 5000);
+    }
+    const item = currentOrder.items.find(row => row.id === itemId);
+    if (!item || !canUpdateQuote(currentOrder) || item.procurementStatus === "received") return;
+    const source = (window.DK?.getOrders?.() || []).find(order => String(order.id) === item.sourceSalesOrderId);
+    if (source && (!["confirmed", "paid"].includes(source.status) || source.delivery_status === "delivered" || source.shipped_at || source.delivered_at)) {
+      return showMsg("來源訂單須已確認且尚未交付，已交付請使用退換貨流程。", 5000);
+    }
+    const catalog = [...(window.DK?.getItems?.() || []), ...(window.DK?.getInventory?.() || [])];
+    const needsConfirmation = item.shortageState !== "replacement_pending" &&
+      (item.procurementStatus === "ordered" || ["ordered", "partial"].includes(currentOrder.status));
+    const category = el("poReplaceCategory");
+    const categories = new Set([...(window.DK?.getInventoryCategories?.() || []),
+      ...Array.from(el("poItemCategory")?.options || [], option => option.value), item.category,
+      ...catalog.map(row => String(row.category || "").trim())].filter(Boolean));
+    category.replaceChildren(new Option("選擇類別", ""), ...Array.from(categories, value => new Option(value, value)));
+    replacementDraft = { order: currentOrder, item, source, catalog, needsConfirmation, name: "" };
+    el("poReplaceForm").reset();
+    category.value = item.category;
+    el("poReplaceOriginal").textContent = itemSpec(item) + " × " + item.quantity;
+    el("poReplaceMatches").hidden = true;
+    el("poReplaceConfirmField").hidden = !needsConfirmation;
+    replacementMessage("");
+    el("poReplaceSave").disabled = false;
+    el("poReplaceDialog").showModal();
+    el("poReplaceName").focus();
+  }
+
+  async function saveProductReplacement(event) {
+    event.preventDefault();
+    if (!replacementDraft || purchaseOperationBusy || el("poReplaceSave").disabled) return;
+    const { order, item, source, needsConfirmation } = replacementDraft;
+    const category = el("poReplaceCategory").value;
+    const name = el("poReplaceName").value.trim();
+    const confirmed = el("poReplaceConfirmed").checked;
+    if (!name || !category) return replacementMessage("請選擇商品類別並輸入新商品名稱。");
+    if (needsConfirmation && !confirmed) return replacementMessage("請先向原廠商確認取消舊品項。");
+    const sourceVersion = source?.updated_at || source?.updatedAt;
+    if (item.sourceSalesOrderId && !sourceVersion) return replacementMessage("尚未載入原訂單，請先重新整理後台。");
+    const controls = Array.from(el("poReplaceForm").querySelectorAll("input,select,button"));
+    purchaseOperationBusy = true;
+    controls.forEach(control => { control.disabled = true; });
+    let reloadRequired = false;
+    replacementMessage("正在同步更換…");
+    try {
+      const result = await window.DK.upsertPurchaseOrderToSupabase(order, {
+        type: "replace_product", purchase_item_id: item.id, name, category,
+        supplier_confirmed: confirmed, expected_source_updated_at: sourceVersion || null,
+      });
+      if (!result?.ok) {
+        reloadRequired = !!(result?.resultUnknown || result?.cloudSaved);
+        return replacementMessage(result?.error || "儲存結果待確認，請重新載入原單。");
+      }
+      if (currentOrder?.id === order.id) {
+        currentOrder = normalizeOrder(result.order);
+        fillEditor(currentOrder.status !== "draft");
+        purchaseGuard?.clean();
+      }
+      renderList();
+      renderPurchaseOrdersSyncPanel();
+      let refreshed = !source;
+      if (source) {
+        try { refreshed = !!(await window.DK.fetchV2DataFromSupabase()); } catch (_) {}
+      }
+      el("poReplaceDialog").close();
+      showMsg(source
+        ? (refreshed ? "商品已更換，原訂單與叫貨單已同步。" : "商品已在雲端更換。請重新載入後台取得更新的訂單。")
+        : "叫貨單商品已更換。", 5000);
+    } catch (error) {
+      reloadRequired = true;
+      replacementMessage("儲存結果待確認，請重新載入原單核對。" + String(error?.message || ""));
+    } finally {
+      purchaseOperationBusy = false;
+      controls.forEach(control => { control.disabled = false; });
+      el("poReplaceSave").disabled = reloadRequired;
+    }
   }
 
   function openShortage(itemId) {
@@ -1171,7 +1296,19 @@
     if(!host||!panel)return;
     const history=currentOrder?.shortageHistory||[];
     panel.hidden=!history.length;
-    host.innerHTML=history.map((entry,index)=>'<div class="section-card-soft" style="margin-top:8px"><strong>'+esc(window.DKPurchaseShortage?.labels[entry.mode]||entry.mode)+'</strong> '+esc(String(entry.at||"").replace("T"," ").slice(0,19))+'<p>'+esc(itemSpec(entry.before||{}))+' × '+esc(entry.before?.quantity||"")+'｜'+esc(itemVendor(entry.before||{}))+' → '+esc(entry.after ? itemSpec(entry.after)+' × '+entry.after.quantity+'｜'+itemVendor(entry.after) : "已取消採購，客戶需求仍保留")+'</p><p>'+esc(entry.reason||"")+(entry.syncSpec?'（已同步客戶訂單規格）':'')+'</p><button type="button" class="btn btn-ghost btn-sm" data-shortage-notice="'+index+'">複製廠商異動通知</button></div>').join("");
+    const describe = item => [itemSpec(item), "× " + (item.quantity || "—"), item.category,
+      itemVendor(item), itemPrice(item) != null ? fmtNT(itemPrice(item)) + "／件" : ""].filter(Boolean).join(" ");
+    host.innerHTML = history.map((entry, index) => {
+      const title = window.DKPurchaseShortage?.labels[entry.mode] || entry.mode;
+      const time = String(entry.at || "").replace("T", " ").slice(0, 19);
+      const next = entry.after ? describe(entry.after) : "已取消採購，客戶需求仍保留";
+      const note = [entry.reason, entry.syncSpec ? "已同步客戶訂單規格" : ""].filter(Boolean).join("｜");
+      const notice = entry.mode !== "product" || (entry.supplierConfirmed && itemVendor(entry.before || {}))
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-shortage-notice="' + index + '">複製廠商異動通知</button>' : "";
+      return '<div class="section-card-soft" style="margin-top:8px"><strong>' + esc(title) + '</strong> ' + esc(time) +
+        '<p>' + esc(describe(entry.before || {}) + " → " + next) + '</p>' +
+        (note ? '<p>' + esc(note) + '</p>' : '') + notice + '</div>';
+    }).join("");
   }
 
   function groupByVendor(order) {
@@ -1282,8 +1419,13 @@
     el("poVendorBatchCloseBtn").focus();
   }
 
+  function pendingVendorCopyItems(order, items = order.items || []) {
+    if (order.status === "draft" || !order.shortageHistory?.some(entry => entry.mode === "product")) return items;
+    return items.filter(item => item.shortageState === "replacement_pending" && item.procurementStatus === "pending");
+  }
+
   function buildAllText(order) {
-    const groups = groupByVendor(order);
+    const groups = groupByVendor({ ...order, items: pendingVendorCopyItems(order) });
     const chunks = [];
     groups.forEach(function (items, vendor) {
       chunks.push(buildVendorText(order, vendor, items));
@@ -1294,7 +1436,11 @@
 
   function readyForConfirmedText(items) {
     if (items.some(it => it.shortageState === "waiting")) { showMsg("含缺貨待補品項，請先確認供貨，或使用按廠商彙整只勾選本次要叫貨的品項。",5000); return false; }
-    if (!items.length || items.some(it => !itemVendor(it) || itemPrice(it) == null)) {
+    if (!items.length) {
+      showMsg("目前沒有可複製確認叫貨的品項。", 5000);
+      return false;
+    }
+    if (items.some(it => !itemVendor(it) || itemPrice(it) == null)) {
       showMsg("請先指定廠商並採用報價，再複製確認叫貨；尚未報價請使用「複製詢價」。", 5000);
       return false;
     }
@@ -1718,10 +1864,10 @@
     const original = targetOrder.items[idx];
     if (original.procurementStatus === "received") return quoteModalMessage("已到貨品項不可重新採用報價", true);
     const updated = normalizeItem(Object.assign({}, original, {
-      category: String(q.category || original.category || ""),
+      category: String(original.replacesPurchaseItemId ? original.category : q.category || original.category || ""),
       selectedVendor: String(q.vendor || ""),
       selectedQuoteId: String(q.id),
-      selectedSpec: displayName(q),
+      selectedSpec: original.replacesPurchaseItemId ? original.selectedSpec : displayName(q),
       selectedUnitPrice: toNum(q.price),
       quotedAt: String(q.date || "").slice(0, 10),
       manualVendor: "",
@@ -2471,6 +2617,13 @@
     const root = el("purchaseOrdersRoot");
     if (!root || root.dataset.poBound === "1") return;
     root.dataset.poBound = "1";
+    el("poReplaceForm")?.addEventListener("submit", saveProductReplacement);
+    el("poReplaceName")?.addEventListener("input", renderReplacementMatches);
+    el("poReplaceClose")?.addEventListener("click", () => el("poReplaceDialog").close());
+    el("poReplaceDialog")?.addEventListener("cancel", event => {
+      if (purchaseOperationBusy) event.preventDefault();
+    });
+    el("poReplaceDialog")?.addEventListener("close", () => { replacementDraft = null; });
 
     el("poVendorBatchBtn")?.addEventListener("click", openVendorBatch);
     el("poVendorBatchCloseBtn")?.addEventListener("click", function () { el("poVendorBatchModal").hidden = true; el("poVendorBatchBtn").focus(); });
@@ -2493,7 +2646,7 @@
     el("poSaveBtn") && el("poSaveBtn").addEventListener("click", persistCurrent);
     el("poCopyAllBtn") && el("poCopyAllBtn").addEventListener("click", async function () {
       if (!currentOrder) return;
-      if (!readyForConfirmedText(currentOrder.items || [])) return;
+      if (!readyForConfirmedText(pendingVendorCopyItems(currentOrder))) return;
       const ok = await copyText(buildAllText(currentOrder));
       showMsg(ok ? "已複製全部叫貨文字" : "複製失敗，請手動選取", 2500);
     });
@@ -2618,7 +2771,7 @@
         else if (act === "edit") openOrder(id, false);
         else if (act === "copy") {
           const o = loadOrders().find(function (x) { return x.id === id; });
-          if (o && readyForConfirmedText(o.items || [])) copyText(buildAllText(o)).then(function (ok) { showMsg(ok ? "已複製確認叫貨文字" : "複製失敗", 2000); });
+          if (o && readyForConfirmedText(pendingVendorCopyItems(o))) copyText(buildAllText(o)).then(function (ok) { showMsg(ok ? "已複製確認叫貨文字" : "複製失敗", 2000); });
         } else if (act === "print") {
           const o = loadOrders().find(function (x) { return x.id === id; });
           if (o) printOrder(o);
@@ -2697,7 +2850,9 @@
       if (poi && currentOrder) {
         const id = poi.getAttribute("data-id");
         const act = poi.getAttribute("data-poi-act");
-        if (act === "shortage") {
+        if (act === "replace-product") {
+          openProductReplacement(id);
+        } else if (act === "shortage") {
           openShortage(id);
         } else if (act === "quote") {
           openQuoteModal(id);
@@ -2725,8 +2880,10 @@
       if (vg && currentOrder) {
         const vendor = vg.getAttribute("data-vendor");
         const act = vg.getAttribute("data-po-vg");
-        const items = groupByVendor(currentOrder).get(vendor) || [];
+        const vendorItems = groupByVendor(currentOrder).get(vendor) || [];
+        const items = act === "copy" || act === "inquiry" ? pendingVendorCopyItems(currentOrder, vendorItems) : vendorItems;
         if (act === "copy" || act === "inquiry") {
+          if (!items.length) return showMsg("這間廠商目前沒有待叫貨的替代品。", 3500);
           if (act === "copy" && !readyForConfirmedText(items)) return;
           copyText(buildVendorText(currentOrder, vendor, items, act === "inquiry" ? "inquiry" : "order")).then(function (ok) {
             showMsg(ok ? "已複製「" + vendor + "」" + (act === "inquiry" ? "詢價文字（未下單）" : "確認叫貨文字") : "複製失敗", 2500);
