@@ -59,22 +59,25 @@
   el('shopHistorySelect').innerHTML=records.map((r,i)=>'<option value="'+i+'" '+(r.id===tracking?.id?'selected':'')+'>'+esc(r.order_no||'網站訂購')+'</option>').join('');
  }
  async function refreshStatus(){
-  if(!tracking)return;const target=tracking;el('shopTracking').hidden=false;el('shopOrderStatus').textContent='正在查詢進度…';
+  if(!tracking)return;const target=tracking;el('shopCardPayment').hidden=true;el('shopTracking').hidden=false;el('shopOrderStatus').textContent='正在查詢進度…';
   try{
    const row=await api('status',{id:target.id,token:target.token});if(tracking!==target)return;
-   const labels={awaiting_confirmation:'店家確認供貨中，請勿先匯款',awaiting_payment:row.payment==='store'?'已確認供貨，請聯絡預約到店付款':'已確認供貨，請依店家說明轉帳',payment_review:'已回報轉帳，待店家核實入帳',paid:'店家已確認收款，等待交付',fulfilled:'已完成交付',cancelled:'本次訂購已取消',test_paid:'測試單，無實際交易'};
+   const labels={awaiting_confirmation:'店家確認供貨中，請勿先匯款',awaiting_payment:row.payment==='credit'?'已確認供貨，可以刷卡':row.payment==='store'?'已確認供貨，請聯絡預約到店付款':'已確認供貨，請依店家說明轉帳',payment_pending:'等待綠界確認付款',payment_review:row.payment==='credit'?'刷卡結果待核對，請聯絡店家':'已回報轉帳，待店家核實入帳',paid:'店家已確認收款，等待交付',fulfilled:'已完成交付',cancelled:'本次訂購已取消',test_paid:'測試單，無實際交易'};
    el('shopOrderStatus').textContent=row.order_no+'｜'+(labels[row.status]||'待店家確認');
    el('shopOrderDetails').innerHTML=(row.items||[]).map(x=>'<p>'+esc(x.name)+' × '+esc(x.qty)+'｜'+money(x.unit_price)+'</p>').join('')+'<strong>商品 '+money(row.subtotal)+(row.shipping_fee!=null?'＋運費 '+money(row.shipping_fee)+'＝'+money(row.subtotal+row.shipping_fee):'；運費待店家確認')+'</strong>';
    el('shopOrderMessage').textContent=row.customer_message||'請等待店家確認供貨。你也可以加入官方 LINE，提供本頁單號詢問進度。';
    el('shopDeadline').textContent=row.status==='awaiting_payment'&&row.payment==='transfer'&&row.hold_until?'轉帳及回報期限：'+new Date(row.hold_until).toLocaleString('zh-TW')+'。逾時未回報將取消保留；如已匯款請立即聯絡店家。':'';
    el('shopTransferForm').hidden=!(row.status==='awaiting_payment'&&row.payment==='transfer');
+   el('shopCardPayment').hidden=!(service?.card_enabled && row.card_checkout && row.payment==='credit' &&
+    ['awaiting_payment','payment_pending'].includes(row.status) && Date.parse(row.hold_until)>Date.now());
+   el('shopPayCard').textContent=row.status==='payment_pending'?'繼續這筆刷卡':'前往綠界刷卡';
    el('shopTrackingLink').value=trackingUrl();
   }catch(e){el('shopOrderStatus').textContent=e.message;el('shopTransferForm').hidden=true;}
  }
  async function submit(event){
   event.preventDefault();if(busy||!service?.enabled)return;
   try{
-   const form=el('shopForm'),customer=core.validateCustomer(Object.fromEntries(new FormData(form))),cart=read();
+   const form=el('shopForm'),customer=core.validateCustomer(Object.fromEntries(new FormData(form)),service.payments),cart=read();
    if(!form.elements.consent.checked)throw Error('請先確認訂購與資料使用說明');
    const q=core.quote(cart,catalog);if(!cart.length||q.errors.length)throw Error(q.errors.join('；')||'購物車還沒有商品');
    const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({customer,cart})))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -94,6 +97,10 @@
   try{records=JSON.parse(localStorage.getItem(HISTORY)||'[]').filter(validRecord).slice(0,20);}catch(_){records=[];}
   const params=new URLSearchParams(location.hash.slice(1)),fromLink={id:params.get('order'),token:params.get('key')};
   if(validRecord(fromLink))tracking=fromLink;
+  else if(new URLSearchParams(location.search).has('paymentOrder')){
+   const returned=new URLSearchParams(location.search).get('paymentOrder');
+   tracking=records.find(record=>record.id===returned)||null;
+  }
   else{try{const old=JSON.parse(sessionStorage.getItem('dk_shop_request_v1')||'null');tracking=validRecord(old)?old:records[0]||null;}catch(_){tracking=records[0]||null;}}
   renderHistory();
   document.addEventListener('click',event=>{const a=event.target.closest('[data-shop-add]'),r=event.target.closest('[data-shop-remove]');try{if(a){add(a.dataset.shopAdd);note('已加入購物車');}if(r)write(read().filter(x=>x.id!==r.dataset.shopRemove));}catch(e){note(e.message||'無法更新購物車，請確認瀏覽器儲存設定');}});
@@ -103,8 +110,33 @@
   el('shopHistorySelect').onchange=()=>{tracking=records[Number(el('shopHistorySelect').value)];refreshStatus();};
   el('shopCopyTracking').onclick=async()=>{try{await navigator.clipboard.writeText(trackingUrl());el('shopCopyMessage').textContent='查單連結已複製，請妥善保存，勿公開分享。';}catch(_){el('shopTrackingLink').select();el('shopCopyMessage').textContent='請複製上方完整查單連結並妥善保存。';}};
   el('shopTransferForm').onsubmit=async event=>{event.preventDefault();if(busy||!tracking)return;const last5=el('shopLast5').value.trim();if(!/^\d{5}$/.test(last5)){el('shopTransferMessage').textContent='請填轉出帳號末五碼';return;}if(!confirm('確認你已完成轉帳？這是回報，不代表店家已確認收款。'))return;busy=true;el('shopReportTransfer').disabled=true;try{await api('report_transfer',{id:tracking.id,token:tracking.token,last5});el('shopTransferMessage').textContent='已回報，請等待店家核實入帳。';await refreshStatus();}catch(e){el('shopTransferMessage').textContent=e.message;}finally{busy=false;el('shopReportTransfer').disabled=false;}};
+  el('shopPayCard').onclick=async()=>{
+   if(busy||!tracking)return;
+   const target=tracking;
+   const button=el('shopPayCard');
+   const message=el('shopCardMessage');
+   busy=true;button.disabled=true;message.textContent='正在開啟綠界付款頁…';
+   try {
+    const checkout=await api('pay',{id:target.id,token:target.token});
+    if (!['https://payment.ecpay.com.tw/Cashier/AioCheckOut/V5','https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5'].includes(checkout.action)) {
+     throw Error('無法確認付款網址，請聯絡店家');
+    }
+    saveTracking(target);
+    const form=document.createElement('form');
+    form.action=checkout.action;form.method='POST';
+    for(const [name,value] of Object.entries(checkout.fields)){
+     const input=document.createElement('input');
+     input.type='hidden';input.name=name;input.value=String(value);form.append(input);
+    }
+    document.body.append(form);form.submit();
+   } catch(e) {
+    message.textContent=e.message||'暫時無法開啟信用卡付款，請重新查詢進度';
+   } finally {busy=false;button.disabled=false;}
+  };
   try{service=await api('config');}catch(_){service={enabled:false};}
-  el('shopBanner').textContent=service.enabled?'已開放訂購需求：店家確認供貨及運費後，再安排銀行轉帳或到店付款。':'購物服務目前暫停接單，請透過官方 LINE 聯絡。';el('shopSubmit').textContent=service.enabled?'送出訂購需求':'目前暫停接單';
+  const credit=el('shopForm').elements.payment.querySelector('[value="credit"]');
+  credit.hidden=credit.disabled=!(service.enabled&&service.payments?.includes('credit'));
+  el('shopBanner').textContent=service.enabled?'已開放訂購需求。店家確認供貨及運費後，再依你選擇的方式付款。':'購物服務目前暫停接單，請透過官方 LINE 聯絡。';el('shopSubmit').textContent=service.enabled?'送出訂購需求':'目前暫停接單';
   await reload();
   try{
    const pending=JSON.parse(sessionStorage.getItem(PENDING)||'null');
