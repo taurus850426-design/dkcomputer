@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-            <link rel="stylesheet" href="./styles.css?v=20261020poprint2" />
+            <link rel="stylesheet" href="./styles.css?v=20261222replace1" />
     <link rel="stylesheet" href="./admin-wide.css?v=20261107duesummary1" />
     <link rel="stylesheet" href="./admin-theme.css?v=20261018trend1" />
     <link rel="stylesheet" href="./admin-order-editor.css?v=3" />
@@ -3857,6 +3857,23 @@
         </div>
       </div>
     </div>
+    <dialog id="poReplaceDialog" class="po-quote-modal__card" aria-labelledby="poReplaceTitle">
+      <form id="poReplaceForm">
+        <div class="po-quote-modal__head"><h3 id="poReplaceTitle" class="h3">更換商品</h3></div>
+        <div class="po-quote-modal__body">
+          <p id="poReplaceOriginal" class="section-card-soft"></p>
+          <div class="form-grid">
+            <div class="field full"><label for="poReplaceName">新商品名稱／搜尋現有品項</label><input id="poReplaceName" type="search" maxlength="500" autocomplete="off" required></div>
+            <div id="poReplaceMatches" class="field full" aria-label="符合的現有品項" hidden></div>
+            <div class="field full"><label for="poReplaceCategory">商品類別</label><select id="poReplaceCategory" required></select></div>
+          </div>
+          <p class="form-hint">數量和客戶成交價沿用原單。新商品的採購成本可在補報價時更新。</p>
+          <label id="poReplaceConfirmField" hidden><input id="poReplaceConfirmed" type="checkbox"> 我已確認原廠商取消舊品項。</label>
+          <p id="poReplaceMessage" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="po-quote-modal__actions"><button id="poReplaceClose" class="btn btn-ghost" type="button">關閉</button><button id="poReplaceSave" class="btn btn-primary" type="submit">儲存更換</button></div>
+      </form>
+    </dialog>
     <div id="poShortageModal" class="po-quote-modal" hidden>
       <div class="po-quote-modal__card" role="dialog" aria-modal="true" aria-labelledby="poShortageTitle">
         <div class="po-quote-modal__head"><h3 id="poShortageTitle" class="h3">缺貨／換貨處理</h3></div>
@@ -3980,7 +3997,7 @@
         </div>
       </div>
     </div>
-    <script src="./shared.js?v=20261212guided1"></script>
+    <script src="./shared.js?v=20261222replace1"></script>
     <script src="./inventory-ledger.js?v=20261107salestype1"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.7/quill.min.js"></script>
     <script src="./assets/vendor/quagga-1.12.1.min.js"></script>
@@ -3990,7 +4007,7 @@
     <script src="./admin-inventory-funding.js?v=20261107assembly1"></script>
     <script src="./admin-order-funding.js?v=20261107assembly1"></script>
     <script src="./purchase-receive-batch.js?v=20261212guided1"></script>
-    <script src="./purchase-shortage.js?v=20261028shortage1"></script>
+    <script src="./purchase-shortage.js?v=20261222replace1"></script>
     <script src="./shop-admin.js?v=20261107shopbridge1"></script>
     <script src="./admin-quote-print.js?v=20261020quoteprint1"></script>
     <script src="./admin-unsaved.js?v=20261107assembly1"></script>
@@ -4006,7 +4023,7 @@
     <script src="./used-market-auto-admin.js?v=20260929stage35"></script>
     <script src="./used-valuation-engine-admin.js?v=20260912s04"></script>
     <script src="./used-acquisition-admin.js?v=20260927stage32"></script>
-    <script src="./purchase-orders.js?v=20261212guided1"></script>
+    <script src="./purchase-orders.js?v=20261222replace1"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./attendance.js?v=20260913s20"></script>
   </body>

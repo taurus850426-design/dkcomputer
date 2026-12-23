@@ -4393,7 +4393,9 @@ async function upsertPurchaseOrderToSupabase(order, action) {
   purchaseWritesInFlight.add(id);
   const snapshot = vpEnsureTimestamps(JSON.parse(JSON.stringify(order)), { forceUpdated: false });
   try {
-    const rpcName = action?.type === "receive" && action.received_quantity != null
+    const rpcName = action?.type === "replace_product"
+      ? "backoffice_replace_purchase_product"
+      : action?.type === "receive" && action.received_quantity != null
       ? "backoffice_receive_guided_purchase"
       : action?.type === "receive" && action?.serial_numbers?.length
         ? "backoffice_receive_scanned_purchase"

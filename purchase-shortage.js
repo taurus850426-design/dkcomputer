@@ -9,7 +9,7 @@
     const old=entry.before, next=entry.after;
     const lines=['DK Computer 叫貨異動通知','廠商：'+vendor(old),'原品項：'+spec(old)+' × '+old.quantity];
     if(entry.mode==='cancel') lines.push('此品項取消，請勿出貨；其餘已確認品項照常。');
-    else if(['vendor','replace'].includes(entry.mode)) {
+    else if(['vendor','replace','product'].includes(entry.mode)) {
       lines.push('原品項取消，請勿按原內容出貨。');
       if(vendor(old)===vendor(next)) lines.push('替代品：'+spec(next)+' × '+next.quantity+'；另以確認叫貨訊息通知，本訊息尚未對替代品下單。');
       lines.push('其餘已確認品項照常，請回覆確認，謝謝。');
@@ -64,6 +64,9 @@
       expected_date:field('Date').value,supplier_confirmed:field('Confirmed').checked,sync_spec:mode==='replace'&&field('SyncSpec').checked};
     if(!change.reason){field('Msg').textContent='請填寫缺貨處理原因。';return;}
     if(!field('ConfirmField').hidden&&!change.supplier_confirmed){field('Msg').textContent='請先確認廠商取消／接單，再勾選確認。';return;}
+    if(mode==='ordered'&&captured.item.replacesPurchaseItemId&&(!vendor(captured.item)||!(price(captured.item)>0))){
+      field('Msg').textContent='請先在叫貨清單採用替代品的廠商報價。';return;
+    }
     if(replacement){
       change.vendor=field('Vendor').value.trim();change.spec=field('Spec').value.trim();change.unit_price=Number(field('Price').value);change.quantity=Number(field('Quantity').value);
       if(!change.vendor||!change.spec||!(change.unit_price>0)||!Number.isFinite(change.unit_price)||!Number.isInteger(change.quantity)||change.quantity<=0){field('Msg').textContent='請填寫廠商、替代規格、有效進價與正整數數量。';return;}
@@ -116,6 +119,6 @@
     });
     root.addEventListener('beforeunload',event=>{if(pending()||busy){event.preventDefault();event.returnValue='';}});
   }
-  const api={open,close,pending,bind,notification,labels};
+  const api={open,close,pending,bind,notification,labels:{...labels,product:'更換商品'}};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else{root.DKPurchaseShortage=api; if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();}
 })(typeof window!=='undefined'?window:globalThis);
