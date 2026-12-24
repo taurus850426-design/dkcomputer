@@ -1,22 +1,91 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-23T16:37:57.094Z",
+  "attemptedAt": "2026-12-24T07:26:43.843Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6219,
-      "capturedAt": "2026-12-23T16:37:58.809Z",
+      "count": 6228,
+      "capturedAt": "2026-12-24T07:26:45.339Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
-      "ok": false,
-      "error": "fetch failed",
-      "lastGoodRetained": true
+      "ok": true,
+      "count": 1297,
+      "capturedAt": "2026-12-24T07:26:45.450Z",
+      "file": "sinya.json.gz",
+      "coverage": [
+        {
+          "category": "1",
+          "groupsFetched": 3,
+          "excludedGroups": 7,
+          "accepted": 10
+        },
+        {
+          "category": "2",
+          "groupsFetched": 11,
+          "excludedGroups": 3,
+          "accepted": 70
+        },
+        {
+          "category": "3",
+          "groupsFetched": 3,
+          "excludedGroups": 3,
+          "accepted": 7
+        },
+        {
+          "category": "105",
+          "groupsFetched": 4,
+          "excludedGroups": 0,
+          "accepted": 141
+        },
+        {
+          "category": "4",
+          "groupsFetched": 5,
+          "excludedGroups": 0,
+          "accepted": 47
+        },
+        {
+          "category": "5",
+          "groupsFetched": 11,
+          "excludedGroups": 6,
+          "accepted": 16
+        },
+        {
+          "category": "11",
+          "groupsFetched": 23,
+          "excludedGroups": 1,
+          "accepted": 108
+        },
+        {
+          "category": "150",
+          "groupsFetched": 27,
+          "excludedGroups": 2,
+          "accepted": 174
+        },
+        {
+          "category": "9",
+          "groupsFetched": 23,
+          "excludedGroups": 5,
+          "accepted": 177
+        },
+        {
+          "category": "8",
+          "groupsFetched": 35,
+          "excludedGroups": 1,
+          "accepted": 363
+        },
+        {
+          "category": "96",
+          "groupsFetched": 18,
+          "excludedGroups": 0,
+          "accepted": 184
+        }
+      ]
     },
     "autobuy": {
       "ok": true,
-      "count": 1938,
-      "capturedAt": "2026-12-23T16:39:05.394Z",
+      "count": 1934,
+      "capturedAt": "2026-12-24T07:28:44.429Z",
       "file": "autobuy.json.gz"
     }
   }
