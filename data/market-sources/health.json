@@ -1,91 +1,22 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-28T20:01:17.700Z",
+  "attemptedAt": "2026-12-29T08:20:52.627Z",
   "sources": {
     "coolpc": {
       "ok": true,
       "count": 6238,
-      "capturedAt": "2026-12-28T20:01:19.228Z",
+      "capturedAt": "2026-12-29T08:20:54.613Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
-      "ok": true,
-      "count": 1288,
-      "capturedAt": "2026-12-28T20:01:19.363Z",
-      "file": "sinya.json.gz",
-      "coverage": [
-        {
-          "category": "1",
-          "groupsFetched": 3,
-          "excludedGroups": 7,
-          "accepted": 11
-        },
-        {
-          "category": "2",
-          "groupsFetched": 11,
-          "excludedGroups": 3,
-          "accepted": 67
-        },
-        {
-          "category": "3",
-          "groupsFetched": 3,
-          "excludedGroups": 3,
-          "accepted": 5
-        },
-        {
-          "category": "105",
-          "groupsFetched": 4,
-          "excludedGroups": 0,
-          "accepted": 141
-        },
-        {
-          "category": "4",
-          "groupsFetched": 5,
-          "excludedGroups": 0,
-          "accepted": 47
-        },
-        {
-          "category": "5",
-          "groupsFetched": 11,
-          "excludedGroups": 6,
-          "accepted": 16
-        },
-        {
-          "category": "11",
-          "groupsFetched": 23,
-          "excludedGroups": 1,
-          "accepted": 107
-        },
-        {
-          "category": "150",
-          "groupsFetched": 27,
-          "excludedGroups": 2,
-          "accepted": 176
-        },
-        {
-          "category": "9",
-          "groupsFetched": 23,
-          "excludedGroups": 5,
-          "accepted": 174
-        },
-        {
-          "category": "8",
-          "groupsFetched": 35,
-          "excludedGroups": 1,
-          "accepted": 360
-        },
-        {
-          "category": "96",
-          "groupsFetched": 18,
-          "excludedGroups": 0,
-          "accepted": 184
-        }
-      ]
+      "ok": false,
+      "error": "The operation was aborted due to timeout",
+      "lastGoodRetained": true
     },
     "autobuy": {
       "ok": true,
-      "count": 1929,
-      "capturedAt": "2026-12-28T20:03:12.233Z",
+      "count": 1930,
+      "capturedAt": "2026-12-29T08:21:21.423Z",
       "file": "autobuy.json.gz"
     }
   }
