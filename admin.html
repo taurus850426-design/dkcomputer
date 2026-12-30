@@ -2409,7 +2409,7 @@
                   <div class="section-head">
                     <div>
                       <h3 class="h3 section-title">員工管理</h3>
-                      <p class="form-hint">查看員工今日狀態、班別、出勤與請假。</p>
+                      <p class="form-hint">預設顯示在職員工；已離職或停用可切換狀態查詢，歷史紀錄保留。</p>
                     </div>
                   </div>
                   <div class="att-people-toolbar">
@@ -2420,6 +2420,7 @@
                     <label class="field">
                       <span class="att-meta-label">狀態</span>
                       <select id="attPeopleStatusFilter">
+                        <option value="active" selected>在職員工（預設）</option>
                         <option value="">全部狀態</option>
                         <option value="尚未上班">尚未上班</option>
                         <option value="上班中">上班中</option>
@@ -4032,6 +4033,6 @@
     <script src="./used-acquisition-admin.js?v=20260927stage32"></script>
     <script src="./purchase-orders.js?v=20261222replace1"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="./attendance.js?v=20260913s20"></script>
+    <script src="./attendance.js?v=20261230active1"></script>
   </body>
 </html>

@@ -71,7 +71,7 @@
   let selectedEmpId = "";
   let empDetailTab = "overview";
   let peopleSearch = "";
-  let peopleStatusFilter = "";
+  let peopleStatusFilter = "active"; // Default roster excludes finalized and disabled accounts.
   let overviewDefaults = [];
   let overviewTodaySchedules = [];
   let leaveCalYear = 0;
@@ -4312,7 +4312,8 @@
       };
     }).filter(function (row) {
       if (q && String(row.name).toLowerCase().indexOf(q) < 0) return false;
-      if (st && row.status !== st) return false;
+      if (st === "active" && (row.status === "已離職" || row.status === "帳號停用")) return false;
+      if (st && st !== "active" && row.status !== st) return false;
       return true;
     });
   }
@@ -4950,6 +4951,7 @@
     }
     const peopleFilterEl = $("attPeopleStatusFilter");
     if (peopleFilterEl) {
+      peopleFilterEl.value = peopleStatusFilter;
       peopleFilterEl.addEventListener("change", function () {
         peopleStatusFilter = String(peopleFilterEl.value || "");
         renderPeopleOverview();
