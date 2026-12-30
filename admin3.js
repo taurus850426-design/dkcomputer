@@ -9434,6 +9434,36 @@
         '<div class="kpi-meta">' + metaHtml + "</div></div>";
     }
 
+    function reportReceivableSummary(params) {
+      const api = window.DKFinanceReport;
+      if (!api || typeof DK.getOrders !== "function") return null;
+      return api.receivables(DK.getOrders(), params.fromStr, params.toStr, getOrderDateStr, window.DKOrderPayment?.summary);
+    }
+    function renderReportReceivables(params) {
+      const kpi = document.getElementById("reportReceivablesKpi");
+      const detail = document.getElementById("reportReceivablesDetail");
+      if (!kpi && !detail) return;
+      const ar = reportReceivableSummary(params);
+      if (!ar) {
+        if (kpi) kpi.textContent = "應收款資料尚未載入";
+        if (detail) detail.textContent = "無法取得應收款資料";
+        return;
+      }
+      if (kpi) kpi.innerHTML =
+        kpiCard(ar.total > 0 ? "surface-danger" : "surface-success", "💳", "全部尚未收回款項",
+          '<span class="' + (ar.total > 0 ? "negative-number" : "positive-number") + '">NT$ ' + v2FmtNum(ar.total) + "</span>",
+          ar.count + " 筆有效訂單｜跨月即時應收餘額") +
+        kpiCard("surface-warning", "🧾", v2Esc(params.label) + "訂單尚未收款",
+          '<span class="neutral-number">NT$ ' + v2FmtNum(ar.periodTotal) + "</span>",
+          ar.periodCount + " 筆｜依訂單營業日期分類") +
+        kpiCard(ar.review.length ? "surface-warning" : "surface-neutral", "🔎", "收款資料待核對",
+          '<span class="neutral-number">' + ar.review.length + " 筆</span>",
+          "標示或金額不一致者不計入確定應收款");
+      if (detail) {
+        const rows = [...ar.rows.map(r=>({...r,reason:""})), ...ar.review];
+        detail.innerHTML = rows.length ? `<table class="table table-compact"><thead><tr><th>訂單編號</th><th>客戶</th><th>營業日期</th><th>收款狀態</th><th class="table-number">應收總額</th><th class="table-number">累計實收</th><th class="table-number">尚欠尾款</th><th>說明</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="table-primary">${v2Esc(r.orderNo)}</td><td>${v2Esc(r.customer)}</td><td>${v2Esc(r.date)}</td><td>${v2Esc(r.paymentStatus)}</td><td class="table-number">${v2FmtNum(r.due)}</td><td class="table-number">${r.receivedKnown ? v2FmtNum(r.received) : "—"}</td><td class="table-number ${r.reason ? "warning-number" : "negative-number"}">${v2FmtNum(r.balance)}</td><td>${v2Esc(r.reason ? r.reason + "（未計入）" : r.inRange ? "查詢期間內" : "跨月份")}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">目前沒有未收款或待核對資料。</p>';
+      }
+    }
     async function renderV2Reports() {
       const gen = ++reportsRenderGen;
       const params = getReportQueryParams();
@@ -9450,6 +9480,7 @@
       const inboundRes = await inboundPromise;
       const fundingRes = await fundingPromise;
       if (gen !== reportsRenderGen) return;
+      renderReportReceivables(params);
 
       const isMonth = !!(params.periodMonth);
       const isYear = params.period === "customYear";
@@ -9663,7 +9694,7 @@
       if (/[,"\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
       return s;
     }
-    async function exportReportCSV() {
+    async function exportReportCSV(format) {
       if (!requirePerm("reports")) return;
       const params = getReportQueryParams();
       const live = DK.reportSummaryByDateRange(params.fromStr, params.toStr);
@@ -9691,6 +9722,23 @@
       const inboundStart = inboundData && inboundData.tracking_start_date
         ? String(inboundData.tracking_start_date).slice(0, 10)
         : "";
+      if (format === "xlsx") {
+        const ar = reportReceivableSummary(params);
+        if (!window.DKFinanceReport || !ar) { alert("Excel 報表模組尚未載入，請重新整理頁面再試。"); return; }
+        const salesStats = (DK.reportSalesTypeStats && DK.reportSalesTypeStats(params.fromStr, params.toStr)) || { rows: [] };
+        try {
+          window.DKFinanceReport.download({
+            label: params.label, range: `${params.fromStr} ~ ${params.toStr}`,
+            revenue: opsRevenue, gross: opsGross, ordersCount: live.ordersCount, opex: opsOpex, cogs: opsCogs,
+            distributable: opsDist, settleStatus, settledAt: profit.settledAt || "",
+            inventoryValue: numProfit(profit.inventoryValue != null ? profit.inventoryValue : live.inventoryValue),
+            inboundAmount: inboundAmountOut, inboundStart, inboundNote, receivables: ar,
+            salesRows: salesStats.rows || [],
+            orders: enrichedOrders.map(o => ({ ...o, reportDate: getOrderDateStr(o), salesType: (DK.orderSalesTypeLabel && DK.orderSalesTypeLabel(o)) || "未分類" })),
+          }, "DK_財務報表_" + params.fromStr + "_" + params.toStr + ".xlsx");
+        } catch (error) { console.error("Excel 匯出失敗", error); alert("Excel 匯出失敗，原始報表未變動，請重新整理後再試。"); }
+        return;
+      }
       const headers = [
         "報表類型", "期間", "營業額", "訂單毛利合計", "訂單筆數",
         "營業支出（OPEX+OTHER）", "COGS支出（不納入分潤）", "可分配淨利",
@@ -9736,6 +9784,7 @@
       URL.revokeObjectURL(a.href);
     }
     document.getElementById("btnExportReport")?.addEventListener("click", exportReportCSV);
+    document.getElementById("btnExportReportExcel")?.addEventListener("click", () => exportReportCSV("xlsx"));
 
     document.getElementById("itemsPagination")?.addEventListener("click", (e) => {
       const btn = e.target?.closest?.("button[data-page]");
