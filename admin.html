@@ -710,6 +710,7 @@
                 </div>
                 <div class="section-actions">
                   <button id="btnExportReport" class="btn btn-ghost secondary-action" type="button">匯出 CSV</button>
+                  <button id="btnExportReportExcel" class="btn btn-primary primary-action" type="button">匯出 Excel</button>
                 </div>
               </div>
               <div class="toolbar section-card-soft surface-neutral ui-enter-soft admin-stack-gap reports-period-bar" style="flex-wrap: wrap; align-items: center; gap: 12px">
@@ -735,6 +736,12 @@
                 <h3 class="h3 section-title" style="margin:0">營運</h3>
               </div>
               <div id="reportKpiGrid" class="kpi-grid ui-enter admin-stack-gap"></div>
+              <div id="reportReceivablesKpi" class="kpi-grid ui-enter admin-stack-gap" data-admin-only></div>
+              <details class="section-card-soft surface-neutral admin-stack-gap" data-admin-only>
+                <summary class="h3 section-title">應收款明細與待核對資料</summary>
+                <p class="form-hint">全部有效訂單的目前欠款，不是歷史月底快照；查詢區間依訂單營業日期分類。</p>
+                <div id="reportReceivablesDetail" class="table-wrap reports-table-wrap"></div>
+              </details>
               <div id="reportSettleBar" class="section-card-soft surface-info admin-stack-gap reports-settle-bar" hidden>
                 <div>
                   <div id="reportSettleStatus" class="muted"></div>
@@ -4015,7 +4022,7 @@
     <script src="./assets/vendor/JsBarcode.code128.min.js"></script>
     <script src="./scanner-workflow.js?v=20261212guided1"></script>
     <script src="./admin-assembly.js?v=20261107assembly1"></script>
-    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=20261201repair1"></script><script src="./admin-category-cost.js?v=20261203total1"></script><script src="./admin-system-parts.js?v=1"></script><script src="./admin3.js?v=20261212orderpart1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
+    <script src="./builder-order-options.js?v=20261107boxes1"></script><script src="./catalog-price-policy.js"></script><script src="./admin-order-editor.js?v=20261201repair1"></script><script src="./admin-category-cost.js?v=20261203total1"></script><script src="./admin-system-parts.js?v=1"></script><script src="./admin-report-export.js?v=20261230finance1"></script><script src="./admin3.js?v=20261230finance1"></script><script src="./store-scan-code.js?v=1"></script><script src="./admin-barcode-lookup.js?v=2"></script><script src="./admin-store-receipt.js?v=5"></script><script src="./admin-store-workspace.js?v=7"></script>
     <script src="./builder-service-config.js?v=20261023launch1"></script>
     <script src="./admin-builder-usage.js?v=20261023launch1"></script>
     <script src="./admin-item-coolpc.js?v=20261020itemprice1"></script><script src="./admin-item-price-follow.js?v=1"></script>
