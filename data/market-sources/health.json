@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-29T17:16:20.390Z",
+  "attemptedAt": "2026-12-30T07:54:30.486Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6240,
-      "capturedAt": "2026-12-29T17:16:21.997Z",
+      "count": 6239,
+      "capturedAt": "2026-12-30T07:54:31.977Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
       "ok": true,
-      "count": 1283,
-      "capturedAt": "2026-12-29T17:16:22.164Z",
+      "count": 1281,
+      "capturedAt": "2026-12-30T07:54:32.085Z",
       "file": "sinya.json.gz",
       "coverage": [
         {
           "category": "1",
           "groupsFetched": 3,
           "excludedGroups": 7,
-          "accepted": 11
+          "accepted": 10
         },
         {
           "category": "2",
@@ -30,13 +30,13 @@
           "category": "3",
           "groupsFetched": 3,
           "excludedGroups": 3,
-          "accepted": 6
+          "accepted": 5
         },
         {
           "category": "105",
           "groupsFetched": 4,
           "excludedGroups": 0,
-          "accepted": 141
+          "accepted": 140
         },
         {
           "category": "4",
@@ -46,7 +46,7 @@
         },
         {
           "category": "5",
-          "groupsFetched": 11,
+          "groupsFetched": 12,
           "excludedGroups": 6,
           "accepted": 16
         },
@@ -60,7 +60,7 @@
           "category": "150",
           "groupsFetched": 27,
           "excludedGroups": 2,
-          "accepted": 175
+          "accepted": 173
         },
         {
           "category": "9",
@@ -72,7 +72,7 @@
           "category": "8",
           "groupsFetched": 35,
           "excludedGroups": 1,
-          "accepted": 359
+          "accepted": 362
         },
         {
           "category": "96",
@@ -84,8 +84,8 @@
     },
     "autobuy": {
       "ok": true,
-      "count": 1930,
-      "capturedAt": "2026-12-29T17:18:43.987Z",
+      "count": 1938,
+      "capturedAt": "2026-12-30T07:57:10.106Z",
       "file": "autobuy.json.gz"
     }
   }
