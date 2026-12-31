@@ -7869,7 +7869,8 @@
     function renderOrderLineTbody() {
       if (!orderLineTbody) return;
       orderLineItems = (Array.isArray(orderLineItems) ? orderLineItems : []).filter((line) => line && typeof line === "object");
-      orderLineTbody.innerHTML = orderLineItems.map((line, i) => {
+      // Sort the view only: original indices still identify the exact order lines.
+      orderLineTbody.innerHTML = sortedOrderDisplayEntries(orderLineItems).map(({ item: line, index: i }) => {
         const costUnit = Number(line.cost_unit) || 0;
         const cogsSub = costUnit * (Number(line.qty) || 0);
         const spec = line.spec != null ? line.spec : (DK.findItemById(line.item_id)?.spec ?? "");
@@ -8737,6 +8738,32 @@
       const num = Number(n) || 0;
       return "NT$ " + Math.round(num).toLocaleString("zh-TW");
     }
+    // Human-readable component order shared by the editor and every quotation output.
+    // Sort a copy, not the order array: stock/procurement links and original line keys stay intact.
+    function sortedOrderDisplayEntries(items) {
+      const groups = [
+        ["處理器", "CPU", "中央處理器"],
+        ["主機板", "MB", "MOTHERBOARD"],
+        ["記憶體", "RAM", "MEMORY"],
+        ["SSD", "固態硬碟", "固態硬盤", "M.2 SSD", "NVME SSD"],
+        ["硬碟", "HDD", "儲存空間", "儲存裝置"],
+        ["顯示卡", "顯卡", "GPU", "VGA"],
+        ["散熱", "散熱器", "CPU散熱器", "CPU散熱", "塔散", "風冷", "水冷", "水冷散熱器", "COOLER", "AIO"],
+        ["電源供應器", "電源", "PSU"],
+        ["機殼", "CASE"],
+        ["整機", "套裝主機", "電腦主機", "筆記型電腦", "筆電"],
+        ["作業系統", "系統", "OS"],
+        ["螢幕", "顯示器", "MONITOR"],
+        ["鍵盤", "滑鼠", "耳機", "周邊", "配件"],
+        ["服務", "服務／其他", "服務/其他", "組裝", "工資", "其他"],
+      ];
+      const ranks = new Map();
+      const normalize = value => String(value || "").normalize("NFKC").trim().toUpperCase();
+      groups.forEach((group, rank) => group.forEach(category => ranks.set(normalize(category), rank)));
+      return (Array.isArray(items) ? items : []).map((item, index) => ({
+        item, index, rank: ranks.get(normalize(item?.category)) ?? groups.length,
+      })).sort((a, b) => a.rank - b.rank || a.index - b.index);
+    }
     function collectQuoteDataFromForm() {
       const orderNo = String(document.getElementById("orderNo")?.value || "").trim();
       const date = String(document.getElementById("orderDate")?.value || todayStr()).slice(0, 10);
@@ -8772,9 +8799,11 @@
       });
       const linesSum = orderItems.reduce((s, it) => s + (Number(it.qty) || 0) * (Number(it.unit_price) || 0), 0);
       const sale = Number.isFinite(saleRaw) ? saleRaw : linesSum;
-      const items = orderItems.flatMap(({ parts, ...item }) => parts.length ? [
+      // Sort top-level lines before expanding whole-system details, so each system
+      // stays together (its component rows must not be mixed into another system).
+      const items = sortedOrderDisplayEntries(orderItems).flatMap(({ item: { parts, ...item } }) => parts.length ? [
         { ...item, unit_price: 0 },
-        ...parts.map(part => ({ title: part.name, category: part.category, qty: part.qty * item.qty, unit_price: 0 }))
+        ...sortedOrderDisplayEntries(parts).map(({ item: part }) => ({ title: part.name, category: part.category, qty: part.qty * item.qty, unit_price: 0 }))
       ] : [item]);
       return {
         orderNo,

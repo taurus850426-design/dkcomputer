@@ -71,7 +71,7 @@ test('selecting stock fills the editable unit price used by order and quote line
     run('    function makeSearchableItemSelect(', '    function profitNumberClass(');
     run('    makeSearchableItemSelect("orderLineItem",', '    makeSearchableItemSelect("ledgerItemId",');
     run('    document.getElementById("orderLineAdd")?.addEventListener', '    function configureManualCost(');
-    run('    function collectQuoteDataFromForm(', '    function quoteFilename(');
+    run('    function sortedOrderDisplayEntries(', '    function quoteFilename(');
     const price = document.getElementById('orderLinePrice');
     const add = document.getElementById('orderLineAdd');
     const search = document.getElementById('orderLineItemSearch');

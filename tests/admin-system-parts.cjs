@@ -27,7 +27,7 @@ test("whole system specifications round-trip into the editor and the quotation w
     assert.equal(editor.encode(), spec);
     const lines = [{ name: "測試整機", spec, category: "整機", item_id: "system-1", qty: 1, unit_price: 30000, cost_unit: 22000 }];
     const source = fs.readFileSync("admin3.js", "utf8");
-    const start = source.indexOf("    function collectQuoteDataFromForm()");
+    const start = source.indexOf("    function sortedOrderDisplayEntries(");
     const end = source.indexOf("    function quoteFilename", start);
     const collect = new Function("window", "document", "orderLineItems", "todayStr",
       source.slice(start, end) + "return collectQuoteDataFromForm();");
