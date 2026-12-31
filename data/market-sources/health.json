@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "attemptedAt": "2026-12-30T17:00:07.214Z",
+  "attemptedAt": "2026-12-31T07:57:28.297Z",
   "sources": {
     "coolpc": {
       "ok": true,
-      "count": 6245,
-      "capturedAt": "2026-12-30T17:00:08.790Z",
+      "count": 6249,
+      "capturedAt": "2026-12-31T07:57:29.682Z",
       "file": "coolpc.json.gz"
     },
     "sinya": {
       "ok": true,
-      "count": 1278,
-      "capturedAt": "2026-12-30T17:00:08.905Z",
+      "count": 1246,
+      "capturedAt": "2026-12-31T07:57:29.847Z",
       "file": "sinya.json.gz",
       "coverage": [
         {
@@ -36,13 +36,13 @@
           "category": "105",
           "groupsFetched": 4,
           "excludedGroups": 0,
-          "accepted": 140
+          "accepted": 143
         },
         {
           "category": "4",
           "groupsFetched": 5,
           "excludedGroups": 0,
-          "accepted": 46
+          "accepted": 45
         },
         {
           "category": "5",
@@ -54,38 +54,38 @@
           "category": "11",
           "groupsFetched": 23,
           "excludedGroups": 1,
-          "accepted": 105
+          "accepted": 106
         },
         {
           "category": "150",
           "groupsFetched": 27,
           "excludedGroups": 2,
-          "accepted": 173
+          "accepted": 172
         },
         {
           "category": "9",
           "groupsFetched": 23,
           "excludedGroups": 5,
-          "accepted": 174
+          "accepted": 176
         },
         {
           "category": "8",
           "groupsFetched": 35,
           "excludedGroups": 1,
-          "accepted": 359
+          "accepted": 358
         },
         {
           "category": "96",
           "groupsFetched": 18,
           "excludedGroups": 0,
-          "accepted": 184
+          "accepted": 149
         }
       ]
     },
     "autobuy": {
       "ok": true,
-      "count": 1938,
-      "capturedAt": "2026-12-30T17:02:35.714Z",
+      "count": 1937,
+      "capturedAt": "2026-12-31T08:00:17.532Z",
       "file": "autobuy.json.gz"
     }
   }
